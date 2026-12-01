@@ -486,6 +486,39 @@ module.exports = [
       await h.shot('import-asc-selesai');
       await h.say('Siap. Guru kelas dan subjek setiap guru turut diisi, dan had mengajar guru ikut beban.');
       await h.say('Seterusnya: tetapkan Waktu & rehat, tetapkan perhimpunan di Sekatan serentak, kemudian jana jadual.');
+      await h.end('Seterusnya: Aktiviti kelas PKM');
+    }
+  },
+  {
+    id: 'V17', file: '17-aktiviti-kelas-pkm', title: 'Aktiviti kelas: PKM 15 minit', sub: 'Pembentukan karakter sebelum rehat, guru kelas bertugas, relief automatik',
+    async run(h) {
+      const { pg } = h;
+      await h.title('Aktiviti kelas: PKM 15 minit', 'Pembentukan karakter sebelum rehat, guru kelas bertugas, relief automatik');
+      await h.nav('tetapan', { after: 500 }); await h.tab('setTab', 'waktu');
+      await h.say('PKM (pembentukan karakter) 15 minit sehari bukan subjek dan bukan rehat. Ada guru yang masuk.');
+      await h.scrollTo('button[data-act="actAdd"]', 900);
+      await h.hl('button[data-act="actAdd"]', 1300);
+      await h.click('button[data-act="actAdd"]', { after: 1200 });
+      await h.scrollTo('select[data-f="type"] option[value="act"]:checked', 900);
+      await h.shot('pkm-tetapan-waktu');
+      await h.say('Tekan "+ Aktiviti kelas (PKM)". Baris PKM 15 minit ditambah sebelum rehat, dan waktu selepasnya dianjak 15 minit.');
+      await h.say('Untuk Tahun 1 sahaja, tambah baris ini dalam set waktu Tahun 1 (Waktu berbeza ikut kumpulan kelas).');
+      await h.nav('data', { after: 500 }); await h.tab('dataTab', 'kelas');
+      await h.click('button[data-act="edit"][data-kind="kelas"]', { after: 900 });
+      await h.hl('#theForm [name="actTeacherId"]', 1400);
+      await h.shot('pkm-borang-kelas');
+      await h.say('Guru kelas masuk PKM secara lalai. Pilih guru lain dalam borang kelas jika perlu.');
+      await h.click('.overlay [data-act="modalClose"]');
+      await h.nav('jadual', { after: 600 });
+      await h.click('button[data-act="generate"]', { after: 600 });
+      await pg.selectOption('#gMode', 'fresh'); await pg.selectOption('#gEffort', '2000');
+      await h.click('button[data-act="genStart"]', { after: 600 });
+      await pg.waitForFunction(() => !document.querySelector('.overlay') && UI.lastGen, null, { timeout: 30000 }).catch(() => {});
+      await h.W(700);
+      await h.scrollTo('td.cell.filled.locked', 900);
+      await h.shot('pkm-jadual', { wait: 5000 });
+      await h.say('Jana jadual. PKM berada pada waktunya setiap hari, dan guru bertugas tidak dijadualkan mengajar kelas lain ketika itu.');
+      await h.say('Bila guru bertugas tidak hadir, Relief harian terus menunjukkan keperluan PKM untuk kelas itu.');
       await h.end('Terima kasih. WhatsApp 011-2087 9149');
     }
   }

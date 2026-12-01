@@ -38,7 +38,7 @@
       // dikesan bertindih ikut masa sebenar. Satu set: atom = waktu, jadi tingkah laku sama seperti asal.
       const tm = this.tm = TT.timeModel(state);
       this.D = tm.D; this.A = tm.A;
-      this.sets = tm.sets.map((st) => ({ P: st.slots.length, limit: st.limit, open: st.open, brk: st.slots.map((x) => x.breakBefore), half: Math.ceil(st.slots.length / 2) }));
+      this.sets = tm.sets.map((st) => ({ P: st.slots.length, limit: st.limit, open: st.open, brk: st.slots.map((x) => x.breakBefore), act: st.slots.map((x) => !!x.act), half: Math.ceil(st.slots.length / 2) }));
       this.P = Math.max(1, ...this.sets.map((x) => x.P));
       this.span = tm.span; this.aLim = tm.aLim; this.aw = tm.aw; this.abrk = tm.abrk;
       this.awPre = [0]; for (let a = 0; a < this.A; a++) this.awPre.push(this.awPre[a] + (this.aw[a] || 0));
@@ -84,7 +84,7 @@
         this.units.push({
           i: this.units.length, id: u.id, li, lessonId: u.lessonId, len: u.len, k: this.lSet[li],
           cs, ts, r: l.roomId && this.rIdx.has(l.roomId) ? this.rIdx.get(l.roomId) : -1,
-          heavy: heavy.get(l.subjectId) || false, day: -1, start: -1, locked: false,
+          heavy: heavy.get(l.subjectId) || false, day: -1, start: -1, locked: false, act: TT.isAct ? TT.isAct(l) : false, actSlot: l.actSlot,
           load: Math.max(0, ...l.teacherIds.map((t) => tLoad.get(t) || 0))
         });
       }
@@ -157,6 +157,8 @@
       if (s < 0 || d < 0 || d >= D || s + u.len > st.limit[d]) return false;
       for (let k = 0; k < u.len; k++) if (!st.open[d][s + k]) return false; // waktu tiada kelas hari itu
       for (let k = 1; k < u.len; k++) if (st.brk[s + k]) return false;
+      // slot aktiviti kelas (PKM) hanya untuk aktiviti itu; aktiviti hanya pada slotnya
+      if (u.act) { if (s !== u.actSlot) return false; } else for (let k = 0; k < u.len; k++) if (st.act[s + k]) return false;
       const own = u.day === d ? u.len : 0;
       const [a0, a1] = this._atoms(u, s, d);
       for (const t of u.ts) {

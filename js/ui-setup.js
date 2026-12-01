@@ -160,14 +160,15 @@
       <td><input data-chg="period" data-k="${k}" data-i="${i}" data-f="label" value="${esc(p.label)}" size="6"></td>
       <td><input type="time" data-chg="period" data-k="${k}" data-i="${i}" data-f="start" value="${p.start}"></td>
       <td><input type="time" data-chg="period" data-k="${k}" data-i="${i}" data-f="end" value="${p.end}"></td>
-      <td><select data-chg="period" data-k="${k}" data-i="${i}" data-f="type"><option value="lesson"${p.type === 'lesson' ? ' selected' : ''}>Waktu belajar</option><option value="break"${p.type === 'break' ? ' selected' : ''}>Rehat</option></select></td>
+      <td><select data-chg="period" data-k="${k}" data-i="${i}" data-f="type"><option value="lesson"${p.type === 'lesson' ? ' selected' : ''}>Waktu belajar</option><option value="act"${p.type === 'act' ? ' selected' : ''}>Aktiviti kelas (PKM)</option><option value="break"${p.type === 'break' ? ' selected' : ''}>Rehat</option></select></td>
       <td class="acts"><button class="btn sm" data-act="periodMove" data-k="${k}" data-i="${i}" data-dir="-1" title="Naik">↑</button><button class="btn sm" data-act="periodMove" data-k="${k}" data-i="${i}" data-dir="1" title="Turun">↓</button><button class="btn sm danger" data-act="periodDel" data-k="${k}" data-i="${i}">Padam</button></td></tr>`).join('');
     const ncls = multi ? s.classes.filter((c) => TT.classSetIdx(s, c) === k).length : s.classes.length;
     const title = multi ? `<input class="setname" data-chg="setName" data-k="${k}" value="${esc(st.name)}" aria-label="Nama set"> <small>${ncls} kelas</small>` : 'Waktu dan rehat';
     return `<section class="card"><div class="ch"><div><h2>${title}</h2><small>Susun ikut turutan sebenar. Waktu berganda tidak akan melintasi rehat.</small></div>
         <div class="row tight"><button class="pill" data-act="periodGen" data-k="${k}">Jana pantas</button>${multi && k ? `<button class="pill" data-act="setDel" data-k="${k}">Padam set</button>` : ''}</div></div>
       <div class="tablewrap"><table class="tbl"><thead><tr><th>Label</th><th>Mula</th><th>Tamat</th><th>Jenis</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="row"><button class="btn" data-act="periodAdd" data-k="${k}" data-type="lesson">+ Waktu belajar</button><button class="btn" data-act="periodAdd" data-k="${k}" data-type="break">+ Rehat</button></div>
+      <div class="row"><button class="btn" data-act="periodAdd" data-k="${k}" data-type="lesson">+ Waktu belajar</button><button class="btn" data-act="periodAdd" data-k="${k}" data-type="break">+ Rehat</button><button class="btn" data-act="actAdd" data-k="${k}" title="15 minit sebelum rehat pertama, guru kelas bertugas">+ Aktiviti kelas (PKM)</button></div>
+      ${setPeriodsArr(k).some((p) => p.type === 'act') ? '<p class="hint">Aktiviti kelas (contoh PKM) bukan subjek dan bukan rehat: penjana tidak meletak pelajaran pada waktu itu, guru kelas (atau guru bertugas yang dipilih dalam borang kelas) masuk setiap hari, dan relief dicadangkan bila guru itu tidak hadir.</p>' : ''}
       ${TT.perDay(s) ? dayTimeEditor(k) : ''}
       <h3 class="sub">Bilangan waktu setiap hari</h3><p class="hint">Contoh: Jumaat lebih pendek, atau Tahap 1 balik lebih awal pada hari tertentu. Waktu selepas had ini tidak digunakan.</p>
       <div class="row">${days.map((d, i) => `<label class="fld sm"><span>${d.name}${slots.length ? ` <small>(${(slots[TT.dayLimits(s, k)[i] - 1] || { end: '-' }).end})</small>` : ''}</span><input type="number" min="0" max="${slots.length}" data-chg="dayLimit" data-k="${k}" data-i="${i}" value="${TT.dayLimits(s, k)[i]}"></label>`).join('')}</div></section>`;
@@ -393,9 +394,19 @@
   changes.focusRelief = (el) => { UI.prefs.focusRelief = el.checked; UI.savePrefs(); UI.render(); };
   changes.prefName = (el) => { UI.prefs.name = el.value.trim(); UI.savePrefs(); UI.render(); };
   changes.period = (el) => {
-    const p = setPeriodsArr(+el.dataset.k || 0)[+el.dataset.i]; p[el.dataset.f] = el.value;
+    const s = S(), k = +el.dataset.k || 0, before = TT.slots(s, k).length;
+    const p = setPeriodsArr(k)[+el.dataset.i]; p[el.dataset.f] = el.value;
     if (p.type === 'break' && !p.label) p.label = 'Rehat';
+    if (p.type === 'act' && (!p.label || /^\d+$/.test(p.label) || /^rehat$/i.test(p.label))) p.label = TT.ACT_LABEL;
+    // bilangan slot berubah (rehat <-> aktiviti): hari yang penuh ikut sama
+    const after = TT.slots(s, k).length;
+    if (after !== before) { const lim = setLimitsArr(k) || []; setLimitsPut(k, TT.days(s).map((_, i) => (lim[i] == null || lim[i] >= before ? after : Math.min(lim[i], after)))); }
     UI.commit();
+  };
+  actions.actAdd = (el) => {
+    const k = +el.dataset.k || 0;
+    TT.insertActivity(S(), k); UI.commit();
+    UI.toast('Baris PKM (15 minit) ditambah sebelum rehat. Waktu selepasnya dianjak 15 minit; laraskan jika perlu.');
   };
   changes.dayLimit = (el) => {
     const k = +el.dataset.k || 0, arr = setLimitsArr(k) || [];
@@ -406,6 +417,7 @@
   changes.reliefBool = (el) => { S().settings.relief[el.dataset.k] = el.checked; UI.save(); };
   actions.reliefDefaults = () => { S().settings.relief = TT.defaultRelief(); UI.commit(); };
 
+  const actLabels = (s) => [...new Set(TT.timeSetList(s).flatMap((x) => (x.periods || []).filter((p) => p.type === 'act').map((p) => p.label || TT.ACT_LABEL)))];
   const addMin = (hhmm, m) => { const [h, mi] = hhmm.split(':').map(Number); const t = h * 60 + mi + m; return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
   actions.periodAdd = (el) => {
     const s = S(), k = +el.dataset.k || 0, ps = setPeriodsArr(k), last = ps[ps.length - 1], before = TT.slots(s, k).length;
@@ -455,11 +467,12 @@
   const TABS = [['guru', 'Guru'], ['subjek', 'Subjek'], ['kelas', 'Kelas'], ['bilik', 'Bilik'], ['pelajaran', 'Pelajaran']];
 
   pages.data = () => {
-    const s = S(), counts = { guru: s.teachers, subjek: s.subjects, kelas: s.classes, bilik: s.rooms, pelajaran: s.lessons };
-    const weekly = s.lessons.reduce((a, l) => a + (l.perWeek | 0), 0);
+    const s = S(), subs = s.subjects.filter((x) => !TT.isAct(x)), les = s.lessons.filter((l) => !TT.isAct(l));
+    const counts = { guru: s.teachers, subjek: subs, kelas: s.classes, bilik: s.rooms, pelajaran: les };
+    const weekly = les.reduce((a, l) => a + (l.perWeek | 0), 0);
     const head = UI.pageHead({
       crumbs: [['Data']], title: 'Data sekolah',
-      sub: `${s.teachers.length} guru · ${s.classes.length} kelas · ${s.subjects.length} subjek · ${s.rooms.length} bilik · ${s.lessons.length} pelajaran`,
+      sub: `${s.teachers.length} guru · ${s.classes.length} kelas · ${subs.length} subjek · ${s.rooms.length} bilik · ${les.length} pelajaran`,
       metric: weekly, metricLabel: 'waktu pelajaran seminggu', tone: 'blue',
       tabs: TABS.map(([k, t]) => [k, `${t} (${counts[k].length})`]), tab: UI.dataTab, scope: 'dataTab'
     });
@@ -482,12 +495,12 @@
       return bar('guru', 'add-guru', 'guru') + `<div class="tablewrap"><table class="tbl"><thead><tr><th>Nama</th><th>Kod</th><th>Panitia</th><th>Subjek</th><th>Waktu/mgg</th><th>Slot tak boleh</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="empty">Belum ada guru.</td></tr>'}</tbody></table></div>`;
     },
     subjek() {
-      const rows = S().subjects.map((x) => `<tr><td><span class="sw" style="background:${esc(x.color)}"></span>${esc(x.name)}</td><td>${esc(x.short)}</td><td>${x.heavy ? 'Ya (pagi)' : ''}</td><td class="acts">${editBtn('subjek', x.id)}${delBtn('subjek', x.id)}</td></tr>`).join('');
+      const rows = S().subjects.filter((x) => !TT.isAct(x)).map((x) => `<tr><td><span class="sw" style="background:${esc(x.color)}"></span>${esc(x.name)}</td><td>${esc(x.short)}</td><td>${x.heavy ? 'Ya (pagi)' : ''}</td><td class="acts">${editBtn('subjek', x.id)}${delBtn('subjek', x.id)}</td></tr>`).join('');
       return bar('subjek', 'add-subjek', 'subjek') + `<div class="tablewrap"><table class="tbl"><thead><tr><th>Subjek</th><th>Kod</th><th>Utamakan pagi</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty">Belum ada subjek.</td></tr>'}</tbody></table></div>`;
     },
     kelas() {
       const s = S(), m = TT.maps(s);
-      const per = new Map(); s.lessons.forEach((l) => l.classIds.forEach((c) => per.set(c, (per.get(c) || 0) + (l.perWeek | 0))));
+      const per = new Map(); s.lessons.forEach((l) => { if (!TT.isAct(l)) l.classIds.forEach((c) => per.set(c, (per.get(c) || 0) + (l.perWeek | 0))); });
       const multi = TT.multiTime(s), sets = TT.timeSetList(s);
       const rows = s.classes.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.level)}</td>${multi ? `<td>${esc(sets[TT.classSetIdx(s, c)].name)}</td>` : ''}<td>${esc((m.teacher.get(c.homeroomId) || {}).name || '')}</td><td>${per.get(c.id) || 0}</td><td class="acts">${editBtn('kelas', c.id)}${delBtn('kelas', c.id)}</td></tr>`).join('');
       return bar('kelas', 'add-kelas', 'kelas') + `<div class="tablewrap"><table class="tbl"><thead><tr><th>Kelas</th><th>Tingkatan</th>${multi ? '<th>Set waktu</th>' : ''}<th>Guru kelas</th><th>Waktu/mgg</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="${multi ? 6 : 5}" class="empty">Belum ada kelas.</td></tr>`}</tbody></table></div>`;
@@ -499,7 +512,7 @@
     pelajaran() {
       const s = S(), m = TT.maps(s), f = UI.lessonFilter;
       const placed = new Map(); s.placements.forEach((p) => placed.set(p.lessonId, (placed.get(p.lessonId) || 0) + p.len));
-      const list = s.lessons.filter((l) => (!f.cls || l.classIds.includes(f.cls)) && (!f.teacher || l.teacherIds.includes(f.teacher)) && (!f.subject || l.subjectId === f.subject));
+      const list = s.lessons.filter((l) => !TT.isAct(l) && (!f.cls || l.classIds.includes(f.cls)) && (!f.teacher || l.teacherIds.includes(f.teacher)) && (!f.subject || l.subjectId === f.subject));
       const rows = list.map((l) => {
         const sub = m.subject.get(l.subjectId) || {}, got = placed.get(l.id) || 0;
         return `<tr><td>${esc(TT.classNames(s, l.classIds))}</td><td><span class="sw" style="background:${esc(sub.color || '#999')}"></span>${esc(sub.name || '?')}</td>
@@ -525,7 +538,7 @@
         fields: [
           { key: 'name', label: 'Nama', required: true }, { key: 'short', label: 'Kod ringkas (3 huruf)', hint: 'Dipaparkan dalam jadual. Kosongkan untuk jana automatik.' },
           { key: 'dept', label: 'Panitia / jabatan' }, { key: 'role', label: 'Jawatan (pilihan)', hint: 'Contoh GB, PK, Kaunselor, UBK. Jawatan dalam senarai pengecualian relief tidak diberi relief.' },
-          { key: 'subjectIds', label: 'Subjek yang boleh diajar', type: 'multi', options: opts(s.subjects, (x) => x.name) },
+          { key: 'subjectIds', label: 'Subjek yang boleh diajar', type: 'multi', options: opts(s.subjects.filter((x) => !TT.isAct(x)), (x) => x.name) },
           { key: 'maxPerDay', label: 'Had waktu mengajar sehari', type: 'number', def: 7, min: 1 }, { key: 'maxPerWeek', label: 'Had waktu seminggu (amaran)', type: 'number', def: 36, min: 1 },
           { key: 'noRelief', label: 'Dikecualikan daripada tugas relief (contoh pentadbir)', type: 'checkbox' },
           { key: 'unavailable', label: TT.multiTime(s) ? `Waktu tidak boleh mengajar (ikut waktu ${TT.timeSetList(s)[0].name})` : 'Waktu tidak boleh mengajar', type: 'avail' }
@@ -549,11 +562,12 @@
     kelas: (id) => {
       const s = S(), c = id ? s.classes.find((y) => y.id === id) : null;
       UI.openForm({
-        title: c ? 'Edit kelas' : 'Tambah kelas', values: c ? { name: c.name, level: c.level, homeroomId: c.homeroomId || '', timeSet: c.timeSet || '' } : {},
+        title: c ? 'Edit kelas' : 'Tambah kelas', values: c ? { name: c.name, level: c.level, homeroomId: c.homeroomId || '', timeSet: c.timeSet || '', actTeacherId: c.actTeacherId || '' } : {},
         fields: [{ key: 'name', label: 'Nama kelas', required: true, hint: 'Contoh 1 Amanah' }, { key: 'level', label: 'Tingkatan / tahun' },
           { key: 'homeroomId', label: 'Guru kelas', type: 'select', options: [{ v: '', t: '(tiada)' }].concat(opts(s.teachers, (t) => t.name)) }]
-          .concat(TT.multiTime(s) ? [{ key: 'timeSet', label: 'Set waktu', type: 'select', options: TT.timeSetList(s).map((x) => ({ v: x.id, t: x.name })) }] : []),
-        onSave: (v) => { const o = c || { id: TT.uid('c'), timeSet: '' }; Object.assign(o, v, { homeroomId: v.homeroomId || null }); if (!c) s.classes.push(o); }
+          .concat(TT.multiTime(s) ? [{ key: 'timeSet', label: 'Set waktu', type: 'select', options: TT.timeSetList(s).map((x) => ({ v: x.id, t: x.name })) }] : [])
+          .concat(actLabels(s).length ? [{ key: 'actTeacherId', label: `Guru bertugas ${actLabels(s).join(' / ')}`, type: 'select', hint: 'Lalai: guru kelas. Pilih guru lain jika aktiviti ini dikendalikan oleh guru lain.', options: [{ v: '', t: 'Ikut guru kelas' }].concat(opts(s.teachers, (t) => t.name)) }] : []),
+        onSave: (v) => { const o = c || { id: TT.uid('c'), timeSet: '' }; Object.assign(o, v, { homeroomId: v.homeroomId || null, actTeacherId: v.actTeacherId || '' }); if (!c) s.classes.push(o); }
       });
     },
     bilik: (id) => {
@@ -572,7 +586,7 @@
         title: 'Edit pelajaran', wide: true,
         values: { subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, perWeek: l.perWeek, doubles: l.doubles, roomId: l.roomId || '' },
         fields: [
-          { key: 'subjectId', label: 'Subjek', type: 'select', options: opts(s.subjects, (x) => x.name) },
+          { key: 'subjectId', label: 'Subjek', type: 'select', options: opts(s.subjects.filter((x) => !TT.isAct(x)), (x) => x.name) },
           { key: 'classIds', label: 'Kelas (lebih daripada satu = gabungan serentak)', type: 'multi', options: opts(s.classes, (c) => c.name) },
           { key: 'teacherIds', label: 'Guru (lebih daripada satu = mengajar serentak)', type: 'multi', options: opts(s.teachers, (t) => t.name) },
           { key: 'perWeek', label: 'Waktu seminggu', type: 'number', min: 1, max: 20, required: true }, { key: 'doubles', label: 'Daripadanya berapa pasang waktu berganda', type: 'number', min: 0, max: 10 },
@@ -598,7 +612,7 @@
     if (!s.subjects.length || !s.classes.length || !s.teachers.length) { UI.toast('Isi dahulu subjek, kelas dan guru.', 'err'); return; }
     const sid = s.subjects[0].id;
     const body = `<div class="grid2">
-      <label class="fld"><span>Subjek</span><select id="wzSubj" data-chg="wzSubject">${UI.optHtml(opts(s.subjects, (x) => x.name), sid)}</select></label>
+      <label class="fld"><span>Subjek</span><select id="wzSubj" data-chg="wzSubject">${UI.optHtml(opts(s.subjects.filter((x) => !TT.isAct(x)), (x) => x.name), sid)}</select></label>
       <label class="fld"><span>Bilik</span><select id="wzRoom"><option value="">(tiada)</option>${UI.optHtml(opts(s.rooms, (r) => r.name), '')}</select></label>
       <label class="fld"><span>Waktu seminggu</span><input id="wzPer" type="number" min="1" max="20" value="3"></label>
       <label class="fld"><span>Pasang berganda</span><input id="wzDbl" type="number" min="0" max="10" value="0"></label></div>
@@ -651,7 +665,7 @@
       if (kind === 'subjek') s.lessons = s.lessons.filter((l) => l.subjectId !== id);
       if (kind === 'kelas') { s.lessons = s.lessons.filter((l) => l.classIds.some((c) => c !== id)); s.lessons.forEach((l) => { l.classIds = l.classIds.filter((c) => c !== id); }); }
       if (kind === 'guru') {
-        s.classes.forEach((c) => { if (c.homeroomId === id) c.homeroomId = null; });
+        s.classes.forEach((c) => { if (c.homeroomId === id) c.homeroomId = null; if (c.actTeacherId === id) c.actTeacherId = ''; });
         s.absences = s.absences.filter((a) => a.teacherId !== id);
         s.reliefs = s.reliefs.filter((r) => r.reliefTeacherId !== id && r.absentTeacherId !== id);
         if (UI.prefs.me === id) { UI.prefs.me = null; UI.savePrefs(); }

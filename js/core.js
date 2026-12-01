@@ -125,7 +125,7 @@
     const off = d != null && TT.perDay(s) ? ((cfgOf(s, k | 0).dayOff || {})[d] || []) : [];
     for (const p of TT.periodsOn(s, k, d)) {
       if (p.type === 'break') { brk = true; continue; }
-      out.push({ index: out.length, label: p.label, start: p.start, end: p.end, breakBefore: brk && out.length > 0, off: off.includes(out.length) });
+      out.push({ index: out.length, label: p.label, start: p.start, end: p.end, breakBefore: brk && out.length > 0, off: off.includes(out.length), act: p.type === 'act' });
       brk = false;
     }
     return out;
@@ -282,6 +282,83 @@
       for (let k = 1; k < p.len; k++) if (st.slots[p.start + k].breakBefore) return false;
       return true;
     });
+    return TT.syncActivities(s);
+  };
+
+  // ---------- aktiviti kelas (contoh PKM, Pembentukan Karakter) ----------
+  // Jenis waktu 'act': bukan subjek dan bukan rehat. Setiap kelas dalam set itu mendapat "pelajaran aktiviti" tersembunyi
+  // (id bermula act_) yang dikunci pada slot itu setiap hari terbuka, dengan guru bertugas = guru aktiviti kelas atau
+  // guru kelas. Dengan itu penjana, semakan bertindih guru, relief, cetakan dan paparan guru menggunakan laluan biasa.
+  // Id tetap (set + slot + kelas) supaya rekod relief kekal selepas dijana semula.
+  TT.ACT_LABEL = 'PKM';
+  TT.isAct = (x) => !!x && String(typeof x === 'string' ? x : x.id || '').startsWith('act_');
+  const actSlug = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'aktiviti';
+  TT.actTeacherOf = (s, c) => {
+    const has = (id) => !!id && s.teachers.some((t) => t.id === id);
+    return has(c.actTeacherId) ? c.actTeacherId : has(c.homeroomId) ? c.homeroomId : null;
+  };
+  // tambah baris aktiviti (lalai PKM, 15 minit) sebelum rehat pertama set k. Waktu selepasnya dianjak 15 minit; had hari,
+  // masa ikut hari, "tiada kelas" dan penempatan sedia ada dianjak supaya setiap pelajaran kekal pada waktunya. Pulangkan indeks slot.
+  TT.insertActivity = (s, k, label) => {
+    k = k | 0;
+    const cfg = k ? s.timeSets[k - 1] : s, ps = cfg.periods || s.periods;
+    let i = ps.findIndex((p) => p.type === 'break'); if (i < 0) i = ps.length;
+    const prev = ps[i - 1], start = prev ? prev.end : '07:30', mins = TT.toMin(start) + 15;
+    const end = Number.isFinite(mins) ? `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}` : start;
+    const slotIdx = ps.slice(0, i).filter((p) => p.type !== 'break').length, nBefore = TT.slots(s, k).length;
+    ps.splice(i, 0, { label: label || TT.ACT_LABEL, start, end, type: 'act' });
+    // waktu selepas aktiviti dianjak 15 minit (hari persekolahan bertambah 15 minit), supaya tiada masa bertindih
+    const fmt = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    for (let j = i + 1; j < ps.length; j++) for (const f of ['start', 'end']) { const v = TT.toMin(ps[j][f]); if (Number.isFinite(v)) ps[j][f] = fmt(v + 15); }
+    if (cfg.dayTimes) Object.keys(cfg.dayTimes).forEach((d) => { if (Array.isArray(cfg.dayTimes[d])) cfg.dayTimes[d].splice(i, 0, { start: '', end: '' }); });
+    if (cfg.dayOff) Object.keys(cfg.dayOff).forEach((d) => { cfg.dayOff[d] = (cfg.dayOff[d] || []).map((x) => (x >= slotIdx ? x + 1 : x)); });
+    const lim = k ? cfg.dayLimits : s.dayLimits;
+    const next = TT.days(s).map((_, d) => { const v = lim && lim[d] != null ? lim[d] : nBefore; return v >= slotIdx ? v + 1 : v; });
+    if (k) cfg.dayLimits = next; else s.dayLimits = next;
+    const m = TT.maps(s), clsMap = m.cls;
+    s.placements.forEach((pl) => { const l = m.lesson.get(pl.lessonId); if (l && !TT.isAct(l) && TT.lessonSetIdx(s, l, clsMap) === k && pl.start >= slotIdx) pl.start++; });
+    TT.prunePlacements(s);
+    return slotIdx;
+  };
+  TT.syncActivities = (s) => {
+    const sets = TT.timeSetList(s);
+    const anyAct = sets.some((x) => (x.periods || []).some((p) => p.type === 'act'));
+    if (!anyAct && !s.lessons.some(TT.isAct) && !s.subjects.some(TT.isAct)) return s;
+    const tm = TT.timeModel(s), lessons = new Map(), subj = new Map(), pls = [], actSlots = new Map();
+    sets.forEach((set, k) => {
+      const st = tm.sets[k];
+      st.slots.forEach((sl, p) => {
+        if (!sl.act) return;
+        if (!actSlots.has(k)) actSlots.set(k, new Set());
+        actSlots.get(k).add(p);
+        const label = String(sl.label || '').trim() || TT.ACT_LABEL, sid = 'act_s_' + actSlug(label);
+        subj.set(sid, label);
+        const days = st.open.map((o, d) => (o[p] ? d : -1)).filter((d) => d >= 0);
+        if (!days.length) return;
+        for (const c of s.classes) {
+          if ((tm.classSet.get(c.id) || 0) !== k) continue;
+          const t = TT.actTeacherOf(s, c), id = `act_${set.id || 'u'}_${p}_${c.id}`;
+          lessons.set(id, { id, classIds: [c.id], subjectId: sid, teacherIds: t ? [t] : [], perWeek: days.length, doubles: 0, roomId: null, act: true, actSlot: p });
+          days.forEach((d, i) => pls.push({ unit: `${id}:${i}`, lessonId: id, len: 1, day: d, start: p, locked: true }));
+        }
+      });
+    });
+    // subjek aktiviti: dicipta atau dikemas kini; yang tidak lagi digunakan dibuang
+    s.subjects = s.subjects.filter((x) => !TT.isAct(x) || subj.has(x.id));
+    for (const [id, name] of subj) {
+      const x = s.subjects.find((y) => y.id === id);
+      if (x) { x.name = name; x.short = name.slice(0, 8); x.act = true; } else s.subjects.push({ id, name, short: name.slice(0, 8), color: '#475569', heavy: false, act: true });
+    }
+    s.lessons = s.lessons.filter((l) => !TT.isAct(l)).concat([...lessons.values()]);
+    // penempatan: buang semua aktiviti lama dan pelajaran biasa yang berada pada slot aktiviti, kemudian letak aktiviti
+    const lessonSet = new Map(s.lessons.map((l) => [l.id, l])), clsMap = new Map(s.classes.map((c) => [c.id, c]));
+    s.placements = s.placements.filter((pl) => {
+      if (TT.isAct(pl.lessonId)) return false;
+      const l = lessonSet.get(pl.lessonId); if (!l) return true;
+      const a = actSlots.get(TT.lessonSetIdx(s, l, clsMap)); if (!a) return true;
+      for (let q = pl.start; q < pl.start + pl.len; q++) if (a.has(q)) return false;
+      return true;
+    }).concat(pls);
     return s;
   };
 
@@ -290,9 +367,10 @@
     return TT.buildUnits(s).filter((u) => !have.has(u.id));
   };
 
-  TT.teacherLoad = (s) => {
+  // beban mengajar seminggu. Aktiviti kelas (PKM) bukan subjek, jadi tidak dikira kecuali withAct (semakan kapasiti)
+  TT.teacherLoad = (s, withAct) => {
     const load = new Map(s.teachers.map((t) => [t.id, 0]));
-    for (const l of s.lessons) for (const id of l.teacherIds) if (load.has(id)) load.set(id, load.get(id) + (l.perWeek | 0));
+    for (const l of s.lessons) { if (!withAct && TT.isAct(l)) continue; for (const id of l.teacherIds) if (load.has(id)) load.set(id, load.get(id) + (l.perWeek | 0)); }
     return load;
   };
 
@@ -377,12 +455,12 @@
   TT.precheck = (s) => {
     const out = [], m = TT.maps(s), tm = TT.timeModel(s), days = TT.days(s);
     const totals = tm.sets.map((st) => st.open.reduce((a, o) => a + o.filter(Boolean).length, 0));
-    const tLoad = TT.teacherLoad(s), cLoad = new Map(), rLoad = new Map();
+    const tLoad = TT.teacherLoad(s, true), wLoad = TT.teacherLoad(s), cLoad = new Map(), rLoad = new Map();
     tm.bad.forEach((msg) => out.push({ sev: 'error', msg: `Set waktu ${msg}` }));
     for (const l of s.lessons) {
       const lab = TT.lessonLabel(s, l);
       if (!l.classIds.length) out.push({ sev: 'error', msg: `Pelajaran "${lab}" tiada kelas` });
-      if (!l.teacherIds.length) out.push({ sev: 'warn', msg: `Pelajaran "${lab}" tiada guru` });
+      if (!l.teacherIds.length) out.push({ sev: 'warn', msg: TT.isAct(l) ? `Kelas ${TT.classNames(s, l.classIds)}: tiada guru bertugas ${(m.subject.get(l.subjectId) || {}).name || TT.ACT_LABEL}. Isi guru kelas, atau pilih guru bertugas dalam borang kelas.` : `Pelajaran "${lab}" tiada guru` });
       if (!(l.perWeek > 0)) out.push({ sev: 'warn', msg: `Pelajaran "${lab}" bilangan waktu seminggu 0` });
       if (new Set(l.teacherIds).size !== l.teacherIds.length) out.push({ sev: 'error', msg: `Pelajaran "${lab}" guna guru yang sama dua kali` });
       if (tm.multi && new Set(l.classIds.map((c) => tm.classSet.get(c) || 0)).size > 1) out.push({ sev: 'error', msg: `Pelajaran gabungan "${lab}" mencampurkan kelas daripada set waktu berlainan` });
@@ -410,7 +488,7 @@
       }
       const load = tLoad.get(t.id) || 0;
       if (load > cap) out.push({ sev: 'error', msg: `${t.name}: ${load} waktu tetapi kapasiti sebenar cuma ${cap} (slot tidak boleh + had harian)` });
-      else if (t.maxPerWeek && load > t.maxPerWeek) out.push({ sev: 'warn', msg: `${t.name}: ${load} waktu melebihi had mingguan ${t.maxPerWeek}` });
+      else if (t.maxPerWeek && (wLoad.get(t.id) || 0) > t.maxPerWeek) out.push({ sev: 'warn', msg: `${t.name}: ${wLoad.get(t.id) || 0} waktu melebihi had mingguan ${t.maxPerWeek}` });
       if (t.maxPerDay && load > t.maxPerDay * days.length) out.push({ sev: 'error', msg: `${t.name}: ${load} waktu tidak muat dengan had harian ${t.maxPerDay}` });
     }
     for (const c of s.classes) {

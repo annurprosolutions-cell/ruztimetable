@@ -50,12 +50,12 @@
         ['arkib', s.archives.length ? JSON.stringify(s.archives) : ''],
         ['masa_ikut_hari', yn(s.school.perDayTime)],
         ['masa_hari_set_utama', Object.keys(s.dayTimes || {}).length || Object.keys(s.dayOff || {}).length ? JSON.stringify({ dayTimes: s.dayTimes, dayOff: s.dayOff }) : '']],
-      Waktu: [['label', 'mula', 'tamat', 'jenis']].concat(s.periods.map((p) => [p.label, p.start, p.end, p.type === 'break' ? 'rehat' : 'belajar'])),
+      Waktu: [['label', 'mula', 'tamat', 'jenis']].concat(s.periods.map((p) => [p.label, p.start, p.end, p.type === 'break' ? 'rehat' : p.type === 'act' ? 'aktiviti' : 'belajar'])),
       Subjek: [['id', 'nama', 'kod', 'warna', 'subjek_berat']].concat(s.subjects.map((x) => [x.id, x.name, x.short, x.color, yn(x.heavy)])),
       Guru: [['id', 'nama', 'kod', 'panitia', 'subjek_id', 'had_sehari', 'had_seminggu', 'kecuali_relief', 'tidak_boleh (hari-waktu)', 'subjek (rujukan)', 'jawatan']]
         .concat(s.teachers.map((t) => [t.id, t.name, t.short, t.dept || '', list(t.subjectIds), t.maxPerDay, t.maxPerWeek, yn(t.noRelief), unavail(t), t.subjectIds.map(sname).join(', '), t.role || ''])),
-      Kelas: [['id', 'nama', 'tingkatan', 'guru_kelas_id', 'guru_kelas (rujukan)', 'set_waktu']]
-        .concat(s.classes.map((c) => [c.id, c.name, c.level == null ? '' : c.level, c.homeroomId || '', tname(c.homeroomId), c.timeSet || ''])),
+      Kelas: [['id', 'nama', 'tingkatan', 'guru_kelas_id', 'guru_kelas (rujukan)', 'set_waktu', 'guru_aktiviti_id']]
+        .concat(s.classes.map((c) => [c.id, c.name, c.level == null ? '' : c.level, c.homeroomId || '', tname(c.homeroomId), c.timeSet || '', c.actTeacherId || ''])),
       Bilik: [['id', 'nama', 'jenis']].concat(s.rooms.map((r) => [r.id, r.name, r.type || ''])),
       Pelajaran: [['id', 'kelas_id', 'subjek_id', 'guru_id', 'waktu_seminggu', 'berganda', 'bilik_id', 'kelas (rujukan)', 'subjek (rujukan)', 'guru (rujukan)']]
         .concat(s.lessons.map((l) => [l.id, list(l.classIds), l.subjectId, list(l.teacherIds), l.perWeek, l.doubles || 0, l.roomId || '', TT.classNames(s, l.classIds), sname(l.subjectId), l.teacherIds.map(tname).join(' + ')])),
@@ -106,7 +106,7 @@
     try { if (str(sk.arkib)) s.archives = JSON.parse(str(sk.arkib)); } catch (e) { /* abaikan */ }
     s.school.perDayTime = yes(sk.masa_ikut_hari);
     try { if (str(sk.masa_hari_set_utama)) { const x = JSON.parse(str(sk.masa_hari_set_utama)); s.dayTimes = x.dayTimes || {}; s.dayOff = x.dayOff || {}; } } catch (e) { /* abaikan */ }
-    const per = rowsOf(tabs, 'Waktu').map((r) => ({ label: str(r.label), start: hhmm(r.mula), end: hhmm(r.tamat), type: /rehat|break/i.test(str(r.jenis)) ? 'break' : 'lesson' }));
+    const per = rowsOf(tabs, 'Waktu').map((r) => ({ label: str(r.label), start: hhmm(r.mula), end: hhmm(r.tamat), type: /rehat|break/i.test(str(r.jenis)) ? 'break' : /aktiviti|act/i.test(str(r.jenis)) ? 'act' : 'lesson' }));
     if (per.length) s.periods = per;
     s.subjects = rowsOf(tabs, 'Subjek').filter((r) => str(r.id)).map((r) => ({
       id: str(r.id), name: str(r.nama), short: str(r.kod) || str(r.nama).slice(0, 3).toUpperCase(), color: str(r.warna) || '#64748b', heavy: yes(r.subjek_berat)
@@ -116,7 +116,7 @@
       split(r['tidak_boleh (hari-waktu)']).forEach((k) => { const [d, p] = k.split('-').map(Number); if (d >= 1 && p >= 1) un[`${d - 1}-${p - 1}`] = true; });
       return { id: str(r.id), name: str(r.nama), short: str(r.kod), dept: str(r.panitia), subjectIds: split(r.subjek_id), maxPerDay: num(r.had_sehari, 7), maxPerWeek: num(r.had_seminggu, 36), noRelief: yes(r.kecuali_relief), unavailable: un, role: str(r.jawatan) };
     });
-    s.classes = rowsOf(tabs, 'Kelas').filter((r) => str(r.id)).map((r) => ({ id: str(r.id), name: str(r.nama), level: r.tingkatan, homeroomId: str(r.guru_kelas_id) || null, timeSet: str(r.set_waktu) }));
+    s.classes = rowsOf(tabs, 'Kelas').filter((r) => str(r.id)).map((r) => ({ id: str(r.id), name: str(r.nama), level: r.tingkatan, homeroomId: str(r.guru_kelas_id) || null, timeSet: str(r.set_waktu), ...(str(r.guru_aktiviti_id) ? { actTeacherId: str(r.guru_aktiviti_id) } : {}) }));
     s.rooms = rowsOf(tabs, 'Bilik').filter((r) => str(r.id)).map((r) => ({ id: str(r.id), name: str(r.nama), type: str(r.jenis) }));
     s.lessons = rowsOf(tabs, 'Pelajaran').filter((r) => str(r.id)).map((r) => ({
       id: str(r.id), classIds: split(r.kelas_id), subjectId: str(r.subjek_id), teacherIds: split(r.guru_id),

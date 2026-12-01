@@ -125,9 +125,9 @@
  {
   "id": "karakter-15",
   "topic": "Tetapan",
-  "q": "Macam mana nak masukkan 15 minit pembentukan karakter?",
-  "a": "Dalam Tetapan > Waktu & rehat, tambah satu baris jenis \"Rehat\" dengan label Pembentukan karakter (contoh 3.00 hingga 3.15 petang). Ia bukan waktu belajar, jadi penjana tidak meletak pelajaran di situ dan jadual tidak perlu dikunci. Jika hanya hari tertentu, hidupkan \"Masa berbeza setiap hari\". Buat sebelum jana jadual kerana menambah baris waktu selepas jana boleh membuang penempatan yang tidak muat.",
-  "tags": "pembentukan karakter 15 minit 2027 kokurikulum perhimpunan lock kunci masa tambah rehat",
+  "q": "Macam mana nak masukkan 15 minit PKM (pembentukan karakter)?",
+  "a": "Tetapan > Waktu & rehat > tekan \"+ Aktiviti kelas (PKM)\". Baris PKM 15 minit ditambah sebelum rehat dan waktu selepasnya dianjak 15 minit. PKM bukan subjek dan bukan rehat: penjana tidak meletak pelajaran pada waktu itu, guru kelas masuk setiap hari (boleh tukar guru bertugas dalam borang kelas), dan relief dicadangkan bila guru itu tidak hadir. Tambah sebelum jana jadual.",
+  "tags": "pembentukan karakter 15 minit 2027 kokurikulum perhimpunan lock kunci masa tambah rehat aktiviti kelas guru kelas bertugas relief pkm",
   "link": "#tetapan",
   "guru": false
  },
@@ -135,8 +135,17 @@
   "id": "karakter-satu-tahun",
   "topic": "Tetapan",
   "q": "Pembentukan karakter hanya untuk Tahun 1, Tahun 2 dan 3 tiada. Boleh tambah set masa khas?",
-  "a": "Boleh. Set waktu tiada had dua, jadi anda boleh tambah set baharu. Tetapan > Waktu & rehat > \"Waktu berbeza ikut kumpulan kelas\": buat satu set untuk Tahun 1 dan tambah baris jenis Rehat berlabel Pembentukan karakter (contoh 3.00 hingga 3.15 petang). Set untuk Tahun 2 dan 3 tidak ada baris itu, dan satu set boleh dikongsi untuk dua tahun jika waktu lain mereka sama (jadi biasanya dua set, bukan tiga). Di jadual \"Kelas mengikut set\", tetapkan kelas Tahun 1 ke set Tahun 1 dan kelas Tahun 2 dan 3 ke set mereka (butang cepat ikut tahun: 1, atau 2,3). Guru yang mengajar dua set disemak ikut jam sebenar. Lakukan sebelum jana jadual.",
+  "a": "Boleh. Tetapan > Waktu & rehat > \"Waktu berbeza ikut kumpulan kelas\": buat set untuk Tahun 1 dan dalam set itu tekan \"+ Aktiviti kelas (PKM)\". Set Tahun 2 dan 3 tanpa baris PKM; satu set boleh dikongsi untuk dua tahun jika waktu lain mereka sama. Tetapkan kelas ke set di jadual \"Kelas mengikut set\". Bila PKM diperluas, tambah baris yang sama dalam set tahun lain. Guru kelas setiap kelas Tahun 1 bertugas PKM dan relief dicadangkan bila dia tidak hadir.",
   "tags": "pembentukan karakter tahun 1 sahaja tahun 2 3 tiada set masa khas satu tahun tiga set masa tambah set kelas tertentu hanya sebahagian kelas 15 minit 2027 kumpulan kelas",
+  "link": "#tetapan",
+  "guru": false
+ },
+ {
+  "id": "pkm-guru",
+  "topic": "Tetapan",
+  "q": "Siapa guru yang masuk PKM, dan boleh tukar?",
+  "a": "Secara lalai guru kelas. Untuk tukar, Data > Kelas > Edit, pilih \"Guru bertugas PKM\". Guru bertugas dikira sibuk pada waktu PKM, jadi tidak dijadualkan mengajar kelas lain serentak. PKM tidak dikira dalam beban mengajar mingguan, tetapi dikira untuk had waktu sehari. Bila guru bertugas tidak hadir, Relief harian menunjukkan keperluan PKM untuk kelas itu.",
+  "tags": "pkm guru bertugas guru kelas tukar guru pembentukan karakter relief pkm beban",
   "link": "#tetapan",
   "guru": false
  },

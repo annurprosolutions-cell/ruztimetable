@@ -106,10 +106,11 @@
       if (!c && !g.open(d, r)) return `<td class="cell off">${g.perDay ? `<small class="ctime">tiada kelas</small>` : ''}</td>`;
       if (c) {
         const l = m.lesson.get(c.pl.lessonId), sub = m.subject.get(l.subjectId) || {};
-        const btns = editable ? `<span class="cbtn"><button class="lock" data-act="lock" data-unit="${c.pl.unit}" title="${c.pl.locked ? 'Buka kunci' : 'Kunci waktu ini'}">${UI.icon(c.pl.locked ? 'lock' : 'unlock')}</button><button class="lock" data-act="unplaceUnit" data-unit="${c.pl.unit}" title="Keluarkan dari jadual">${UI.icon('x')}</button></span>`
+        const isAct = TT.isAct(c.pl.lessonId), ed = editable && !isAct; // aktiviti kelas (PKM) diurus oleh sistem
+        const btns = ed ? `<span class="cbtn"><button class="lock" data-act="lock" data-unit="${c.pl.unit}" title="${c.pl.locked ? 'Buka kunci' : 'Kunci waktu ini'}">${UI.icon(c.pl.locked ? 'lock' : 'unlock')}</button><button class="lock" data-act="unplaceUnit" data-unit="${c.pl.unit}" title="Keluarkan dari jadual">${UI.icon('x')}</button></span>`
           : (c.pl.locked ? `<span class="lockd">${UI.icon('lock')}</span>` : '');
         const span = vertical ? `colspan="${c.span}"` : `rowspan="${c.span}"`;
-        return `<td class="cell filled${bad.has(c.pl.unit) ? ' bad' : ''}${c.pl.locked ? ' locked' : ''}" ${span}${editable ? ' draggable="true"' : ''} data-unit="${c.pl.unit}" data-day="${d}" data-p="${r}" style="${tint(sub.color)}">${tt}${cellInner(kind, l, m)}${btns}</td>`;
+        return `<td class="cell filled${bad.has(c.pl.unit) ? ' bad' : ''}${c.pl.locked ? ' locked' : ''}" ${span}${ed ? ' draggable="true"' : ''} data-unit="${c.pl.unit}" data-day="${d}" data-p="${r}" style="${tint(sub.color)}">${tt}${cellInner(kind, l, m)}${btns}</td>`;
       }
       const un = g.blocked && g.blocked(d, r);
       const cls = un ? (kind === 'class' ? ' blk' : ' unav') : '';
