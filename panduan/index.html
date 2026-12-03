@@ -302,7 +302,7 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
   <tr><td>Banyak kelas dalam satu baris</td><td>Satu pelajaran gabungan untuk kelas-kelas itu.</td></tr>
   <tr><td>Kad yang sama berulang (contoh Double 2 kali dan Single 1 kali)</td><td>Dijumlahkan: 5 waktu seminggu, 2 waktu berganda.</td></tr>
   <tr><td>Panjang <i>Triple</i></td><td>Satu waktu berganda dan satu waktu tunggal (sistem belum sokong 3 waktu bersambung).</td></tr>
-  <tr><td>Kumpulan serentak: lelaki dan perempuan, Pendidikan Islam dan Moral, elektif</td><td>Digabung menjadi satu pelajaran serentak dengan beberapa guru, contoh <b>PI/PM</b> atau <b>PJPK</b>. Jika guru yang sama berada dalam dua kumpulan, ia tidak digabung dan anda diberi amaran.</td></tr>
+  <tr><td>Kumpulan serentak: lelaki dan perempuan, Pendidikan Islam dan Moral, elektif</td><td>Menjadi <b>pelajaran berkumpulan</b> (satu blok, setiap subjek satu kumpulan dengan guru sendiri), contoh PI dan PM. Jika subjek sama (PJPK lelaki dan perempuan), jadi satu pelajaran dengan dua guru. Jika guru yang sama berada dalam dua kumpulan, ia tidak digabung dan anda diberi amaran.</td></tr>
   <tr><td>Baris <i>Tanpa guru</i> (rehat, perhimpunan, Yasin) dan <i>Tanpa kelas</i> (tugas)</td><td>Tidak diimport. Rehat ditetapkan di Waktu &amp; rehat. Perhimpunan dan aktiviti sekolah di Sekatan serentak.</td></tr>
   <tr><td>Masa Off guru</td><td>Tidak diimport kerana nombor waktu aSc berbeza ikut sekolah. Isi waktu tidak boleh di profil guru.</td></tr>
   <tr><td>Had mengajar guru</td><td>aSc tidak menyimpan had harian. Sistem tetapkan ikut beban seminggu (beban dibahagi 5, tambah 2, sekurang-kurangnya 7). Ubah di Data, Guru jika perlu.</td></tr>
@@ -327,6 +327,26 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
 </ol>
 <div class="box tip"><b>Semak sebelum jana</b>Jumlah waktu seminggu bagi setiap kelas sepatutnya sama dengan bilangan slot waktu pelajaran dalam seminggu. Jika lebih, penjana tidak dapat meletak semua pelajaran.</div>
 
+<h3>Pelajaran berkumpulan: dua subjek serentak untuk kelas yang sama</h3>
+<p>Contoh: dalam waktu yang sama, sebahagian murid belajar <b>Bahasa Cina</b> dan sebahagian lagi <b>Bahasa Arab</b>; atau Quran dan Tasmik, atau PI dan Moral. Biasa pelajaran hanya boleh satu subjek bagi satu kelas pada satu waktu, jadi guna <b>Pelajaran berkumpulan</b>. Tonton video 18.</p>
+<div class="duo">
+  <figure><img src="img/kumpulan-dialog.jpg" alt="Pelajaran berkumpulan"><figcaption>Satu blok, setiap kumpulan ada subjek dan guru</figcaption></figure>
+  <figure><img src="img/kumpulan-jadual.jpg" alt="Kumpulan dalam jadual"><figcaption>Jadual kelas menunjuk semua kumpulan</figcaption></figure>
+</div>
+<ol class="steps">
+  <li>Data, tab Pelajaran, klik <span class="btn">Pelajaran berkumpulan</span>.</li>
+  <li>Pilih kelas, waktu seminggu dan pasang berganda. Ini untuk seluruh blok.</li>
+  <li>Setiap kumpulan: pilih subjek dan guru (boleh lebih daripada seorang). Tekan <span class="btn">+ Tambah kumpulan</span> untuk kumpulan seterusnya.</li>
+  <li>Simpan, kemudian jana jadual. Pelajaran biasa boleh ditukar melalui Edit, tanda <i>Tukar kepada pelajaran berkumpulan</i>.</li>
+</ol>
+<ul>
+  <li>Penjana meletak blok sekali. Semua guru dalam blok dikira sibuk pada waktu itu.</li>
+  <li>Jadual kelas menunjukkan semua kumpulan (contoh <i>BC TAN · BA HFZ</i>). Jadual guru hanya menunjukkan kumpulan guru itu.</li>
+  <li><b>Relief berasingan:</b> bila seorang guru tidak hadir, keperluan relief hanya untuk kumpulannya. Boleh guru ganti atau kelas kendiri, dan kumpulan lain tidak terjejas.</li>
+  <li>Setiap kumpulan mesti ada subjek berbeza, dan seorang guru tidak boleh berada dalam dua kumpulan serentak.</li>
+  <li>Semua kumpulan berkongsi kelas yang sama dalam blok.</li>
+</ul>
+<figure><img src="img/kumpulan-relief.jpg" alt="Relief kumpulan"><figcaption>Relief hanya untuk kumpulan guru yang tidak hadir</figcaption></figure>
 <h2 id="jana"><span class="n">8.</span> Jana dan laras jadual</h2>
 <ol class="steps">
   <li>Buka halaman <b>Jadual</b>, klik <span class="btn">Jana jadual</span>.</li>
@@ -611,6 +631,7 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
   <div><b>15</b> Relief: guru berlainan untuk waktu berganda<video class="noprint" controls preload="none" playsinline src="video/15-relief-pecah-waktu-berganda.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
   <div><b>16</b> Import pangkalan data aSc<video class="noprint" controls preload="none" playsinline src="video/16-import-pangkalan-data-asc.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
   <div><b>17</b> Aktiviti kelas: PKM 15 minit<video class="noprint" controls preload="none" playsinline src="video/17-aktiviti-kelas-pkm.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
+  <div><b>18</b> Pelajaran berkumpulan<video class="noprint" controls preload="none" playsinline src="video/18-pelajaran-berkumpulan.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
 </div>
 
 <h2 id="hubungi"><span class="n">21.</span> Hubungi kami</h2>

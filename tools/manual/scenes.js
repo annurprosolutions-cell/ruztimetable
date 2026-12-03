@@ -561,11 +561,13 @@ module.exports = [
       // relief: guru kumpulan Bahasa Arab tidak hadir
       await pg.evaluate(() => {
         const s = UI.state, l = s.lessons.find((x) => x.groups), t = l.groups[1].teacherIds[0], p = s.placements.find((x) => x.lessonId === l.id);
-        const iso = '2026-11-02'; // tarikh jam tetap rakaman
+        const iso = TT.addDays('2026-11-02', p.day); // hari blok diletak (tarikh jam tetap rakaman ialah Isnin)
+        s.absences = s.absences.filter((x) => x.date !== iso); s.reliefs = s.reliefs.filter((x) => x.date !== iso);
         s.absences.push({ id: 'kg1', date: iso, teacherId: t, from: null, to: null, reason: 'MC' });
-        UI.prefs.relief = Object.assign(UI.prefs.relief || {}, { date: iso, tab: 'harian' }); UI.render();
+        UI.relief = Object.assign(UI.relief || {}, { date: iso, tab: 'harian' }); UI.render();
       });
       await h.nav('relief', { after: 900 });
+      await h.scroll(380, 900);
       await h.shot('kumpulan-relief', { wait: 1500 });
       await h.say('Bila guru Bahasa Arab tidak hadir, relief hanya untuk kumpulan Bahasa Arab. Kumpulan Bahasa Cina terus belajar.');
       await h.end('Terima kasih. WhatsApp 011-2087 9149');
