@@ -25,13 +25,12 @@
     });
   }
 
-  function cellInner(kind, l, m) {
-    const sub = m.subject.get(l.subjectId) || { short: '?' };
-    const tS = l.teacherIds.map((i) => (m.teacher.get(i) || {}).short).filter(Boolean).join('/');
+  function cellInner(kind, l, m, tid) {
+    const v = TT.lessonView(S(), l, m, kind, tid), sub = v.sub, tS = v.teachers;
     const cN = l.classIds.map((i) => (m.cls.get(i) || {}).name).filter(Boolean).join(', ');
     const room = (m.room.get(l.roomId) || {}).name;
     const meta = kind === 'class' ? tS : kind === 'teacher' ? cN : `${cN} · ${tS}`;
-    return `<div class="sub">${esc(sub.short)}</div><div class="meta">${esc(meta)}</div>${room && kind !== 'room' ? `<div class="rm">${esc(room)}</div>` : ''}`;
+    return `<div class="sub">${esc(v.subShort)}</div><div class="meta">${esc(meta)}</div>${room && kind !== 'room' ? `<div class="rm">${esc(room)}</div>` : ''}`;
   }
 
   // Paparan jadual. Kelas (atau semua paparan bila satu set waktu): baris = waktu set itu.
@@ -105,12 +104,12 @@
       const tt = g.perDay ? `<small class="ctime">${esc(g.dayTime(d, r, c && c.start ? c.span : 1))}</small>` : '';
       if (!c && !g.open(d, r)) return `<td class="cell off">${g.perDay ? `<small class="ctime">tiada kelas</small>` : ''}</td>`;
       if (c) {
-        const l = m.lesson.get(c.pl.lessonId), sub = m.subject.get(l.subjectId) || {};
+        const l = m.lesson.get(c.pl.lessonId), sub = TT.lessonView(S(), l, m, kind, kind === 'teacher' ? id : '').sub || {};
         const isAct = TT.isAct(c.pl.lessonId), ed = editable && !isAct; // aktiviti kelas (PKM) diurus oleh sistem
         const btns = ed ? `<span class="cbtn"><button class="lock" data-act="lock" data-unit="${c.pl.unit}" title="${c.pl.locked ? 'Buka kunci' : 'Kunci waktu ini'}">${UI.icon(c.pl.locked ? 'lock' : 'unlock')}</button><button class="lock" data-act="unplaceUnit" data-unit="${c.pl.unit}" title="Keluarkan dari jadual">${UI.icon('x')}</button></span>`
           : (c.pl.locked ? `<span class="lockd">${UI.icon('lock')}</span>` : '');
         const span = vertical ? `colspan="${c.span}"` : `rowspan="${c.span}"`;
-        return `<td class="cell filled${bad.has(c.pl.unit) ? ' bad' : ''}${c.pl.locked ? ' locked' : ''}" ${span}${ed ? ' draggable="true"' : ''} data-unit="${c.pl.unit}" data-day="${d}" data-p="${r}" style="${tint(sub.color)}">${tt}${cellInner(kind, l, m)}${btns}</td>`;
+        return `<td class="cell filled${bad.has(c.pl.unit) ? ' bad' : ''}${c.pl.locked ? ' locked' : ''}" ${span}${ed ? ' draggable="true"' : ''} data-unit="${c.pl.unit}" data-day="${d}" data-p="${r}" style="${tint(sub.color)}">${tt}${cellInner(kind, l, m, kind === 'teacher' ? id : '')}${btns}</td>`;
       }
       const un = g.blocked && g.blocked(d, r);
       const cls = un ? (kind === 'class' ? ' blk' : ' unav') : '';
@@ -169,9 +168,9 @@
             const bn = byClass && !atomMode ? UI.schoolBlockName(s, tm, k, d, p) : '';
             h += bn ? `<td class="cell empty blk${f}" title="${esc(bn)}"><span>${esc(bn)}</span></td>` : `<td class="cell empty${f}"></td>`; continue;
           }
-          const sub = m.subject.get(l.subjectId) || {};
-          const other = byClass ? l.teacherIds.map((i) => (m.teacher.get(i) || {}).short).join('/') : l.classIds.map((i) => (m.cls.get(i) || {}).name).join(',');
-          h += `<td class="cell filled${f}" style="${tint(sub.color)}"><div class="sub">${esc(sub.short)}</div><div class="meta">${esc(other)}</div></td>`;
+          const lv = TT.lessonView(s, l, m, byClass ? 'class' : 'teacher', byClass ? '' : e.id), sub = lv.sub || {};
+          const other = byClass ? lv.teachers : l.classIds.map((i) => (m.cls.get(i) || {}).name).join(',');
+          h += `<td class="cell filled${f}" style="${tint(sub.color)}"${lv.grouped ? ` title="${esc(lv.subName + ': ' + lv.teachers)}"` : ''}><div class="sub">${esc(lv.subShort)}</div><div class="meta">${esc(other)}</div></td>`;
         }
       });
       h += '</tr>';
@@ -215,7 +214,7 @@
       <div class="tt-layout${master ? ' full' : ''}"><section class="card tt-main">${body}</section>
         ${master ? '' : `<aside class="card tt-side" data-drop="unplace"><div class="ch"><h3>Belum diletak (${unHere.length})</h3></div>
           <p class="hint">Seret ke petak kosong. Seret waktu dalam jadual ke petak lain untuk alih atau tukar tempat. Petak hijau = sah.</p>
-          <div class="chips">${unHere.map((u) => { const l = m.lesson.get(u.lessonId), sub = m.subject.get(l.subjectId) || {}; return `<div class="chip" draggable="true" data-unit="${u.id}" style="${tint(sub.color)}">${esc(TT.lessonLabel(s, l))}${u.len > 1 ? ' <b>(2 waktu)</b>' : ''}</div>`; }).join('') || '<em class="hint">Semua sudah diletak.</em>'}</div>
+          <div class="chips">${unHere.map((u) => { const l = m.lesson.get(u.lessonId), sub = TT.lessonView(s, l, m).sub || {}; return `<div class="chip" draggable="true" data-unit="${u.id}" style="${tint(sub.color)}">${esc(TT.lessonLabel(s, l))}${u.len > 1 ? ' <b>(2 waktu)</b>' : ''}</div>`; }).join('') || '<em class="hint">Semua sudah diletak.</em>'}</div>
           <p class="hint">Seret waktu dari jadual ke sini untuk keluarkan.</p>
           ${errs.length ? `<h3>Konflik (${errs.length})</h3><ul class="issues">${errs.slice(0, 6).map((i) => `<li class="error">${esc(i.msg)}</li>`).join('')}</ul>` : ''}
         </aside>`}</div>`;
@@ -314,7 +313,7 @@
     const e = entities(kind).find((x) => x.id === id); if (!e) return '';
     let legend = '';
     if (kind === 'class') {
-      const rows = s.lessons.filter((l) => l.classIds.includes(id)).map((l) => `<tr><td>${esc((m.subject.get(l.subjectId) || {}).name)}</td><td>${l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')}</td><td>${l.perWeek}</td></tr>`).join('');
+      const rows = s.lessons.filter((l) => l.classIds.includes(id)).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
       const homeroom = (m.teacher.get(e.homeroomId) || {}).name;
       legend = `<table class="tbl legend"><thead><tr><th>Subjek</th><th>Guru</th><th>W/mgg</th></tr></thead><tbody>${rows}</tbody></table>${homeroom ? `<p>Guru kelas: ${esc(homeroom)}</p>` : ''}`;
     }
@@ -335,7 +334,7 @@
     const m = TT.maps(s), load = TT.teacherLoad(s).get(t.id) || 0;
     const mine = s.lessons.filter((l) => l.teacherIds.includes(t.id));
     const head = UI.pageHead({ crumbs: [['Jadual saya']], title: `Jadual saya · ${t.name}`, sub: `${weekText(s)} · ${mine.length} pelajaran · ${new Set(mine.flatMap((l) => l.classIds)).size} kelas`, metric: load, metricLabel: 'waktu seminggu', tone: 'blue' });
-    const rows = mine.map((l) => `<tr><td><span class="sw" style="background:${esc((m.subject.get(l.subjectId) || {}).color || '#999')}"></span>${esc((m.subject.get(l.subjectId) || {}).name || '?')}</td><td>${esc(TT.classNames(s, l.classIds))}</td><td>${l.perWeek}</td><td>${esc((m.room.get(l.roomId) || {}).name || '')}</td></tr>`).join('');
+    const rows = mine.map((l) => { const lv = TT.lessonView(s, l, m, 'teacher', t.id); return `<tr><td><span class="sw" style="background:${esc((lv.sub || {}).color || '#999')}"></span>${esc(lv.subName || '?')}</td><td>${esc(TT.classNames(s, l.classIds))}</td><td>${l.perWeek}</td><td>${esc((m.room.get(l.roomId) || {}).name || '')}</td></tr>`; }).join('');
     return head + `<section class="card toolbar-card"><div class="toolbar"><span class="grow"></span><button class="btn" data-act="printMine">${UI.icon('printer')} Cetak jadual saya</button></div></section>
       <section class="card">${s.placements.length ? `<div class="tablewrap">${UI.gridHtml('teacher', t.id, false)}</div>` : '<p class="empty">Jadual belum dijana oleh pentadbir.</p>'}</section>
       <section class="card"><div class="ch"><h2>Pelajaran saya</h2></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Subjek</th><th>Kelas</th><th>Waktu/mgg</th><th>Bilik</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty">Tiada pelajaran.</td></tr>'}</tbody></table></div></section>`;
@@ -375,9 +374,8 @@
   };
 
   // ---------------- Excel: satu tab setiap guru / kelas / bilik, ikut kedudukan hari pilihan ----------------
-  const cellText = (kind, l, m) => {
-    const sub = m.subject.get(l.subjectId) || { short: '?' };
-    const tS = l.teacherIds.map((i) => (m.teacher.get(i) || {}).short).filter(Boolean).join('/');
+  const cellText = (kind, l, m, tid) => {
+    const v = TT.lessonView(S(), l, m, kind, tid), sub = { short: v.subShort }, tS = v.teachers;
     const cN = l.classIds.map((i) => (m.cls.get(i) || {}).name).filter(Boolean).join(', ');
     const room = (m.room.get(l.roomId) || {}).name;
     return [sub.short, kind === 'class' ? tS : kind === 'teacher' ? cN : `${cN} ${tS}`, kind !== 'room' ? room : ''].filter(Boolean).join('\n');
@@ -387,7 +385,7 @@
     const title = `Jadual Waktu ${NAME[kind]}: ${ent.name || ''} · ${S().school.name}`;
     const out = [[title]], merges = [], col = TT.xlsxColName;
     // masa ikut hari: jam hari itu ditulis di baris pertama setiap petak
-    const text = (d, r) => { const c = at[d][r]; if (r >= lim[d]) return ''; const tt = g.perDay ? g.dayTime(d, r) + '\n' : ''; if (!c && !g.open(d, r)) return g.perDay ? 'tiada kelas' : ''; if (c) return c.start ? tt + cellText(kind, m.lesson.get(c.pl.lessonId), m) : null; const un = g.blocked && g.blocked(d, r); return tt + (un ? `(${un})` : ''); };
+    const text = (d, r) => { const c = at[d][r]; if (r >= lim[d]) return ''; const tt = g.perDay ? g.dayTime(d, r) + '\n' : ''; if (!c && !g.open(d, r)) return g.perDay ? 'tiada kelas' : ''; if (c) return c.start ? tt + cellText(kind, m.lesson.get(c.pl.lessonId), m, ent.id) : null; const un = g.blocked && g.blocked(d, r); return tt + (un ? `(${un})` : ''); };
     if (axis === 'left') {
       out.push(['Hari'].concat(rows.map((x) => (x.brk ? x.label : `${x.label}\n${x.time}`))));
       days.forEach((dy, d) => {

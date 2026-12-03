@@ -77,8 +77,10 @@
         for (let j = 0; j < pl.len; j++) { const p = pl.start + j; if (p < lim && TT.absCovers(tm, a, k, p, day)) periods.push(p); }
         if (!periods.length) continue;
         const base = `${iso}|${a.teacherId}|${pl.unit}`;
-        const mk = (key, ps) => ({ key, base, date: iso, day, k, absenceId: a.id, absentTeacherId: a.teacherId,
-          unitId: pl.unit, lessonId: l.id, classIds: l.classIds, subjectId: l.subjectId, roomId: l.roomId, periods: ps });
+        // pelajaran berkumpulan: keperluan ialah untuk kumpulan guru yang tidak hadir sahaja (subjek kumpulan itu)
+        const grp = TT.groupOfTeacher(l, a.teacherId);
+        const mk = (key, ps) => ({ key, base, date: iso, day, k, absenceId: a.id, absentTeacherId: a.teacherId, groupId: grp ? grp.id : '',
+          unitId: pl.unit, lessonId: l.id, classIds: l.classIds, subjectId: grp ? grp.subjectId : l.subjectId, roomId: l.roomId, periods: ps });
         // pecah waktu berganda: setiap waktu satu keperluan sendiri supaya boleh diberi kepada guru berlainan.
         // Rekod sedia ada dihormati: relief yang sudah disimpan sebagai satu blok kekal satu blok (dan sebaliknya).
         const cfgR = s.settings.relief || {};

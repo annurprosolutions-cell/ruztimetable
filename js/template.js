@@ -154,12 +154,19 @@
       const subjectId = idOf(s.subjects, l.subject, (x) => x.short);
       if (classIds.includes(null) || teacherIds.includes(null) || !subjectId) { res.skipped++; continue; }
       const roomId = l.room ? idOf(s.rooms, l.room) : null;
+      // pelajaran berkumpulan (import pangkalan data aSc): setiap kumpulan = subjek + guru sendiri
+      let groups = null;
+      if (Array.isArray(l.groups) && l.groups.length > 1) {
+        groups = l.groups.map((g, i) => ({ id: 'g' + (i + 1), subjectId: idOf(s.subjects, g.subject, (x) => x.short), teacherIds: g.teachers.map((n) => idOf(s.teachers, n, (t) => t.short)).filter(Boolean) }));
+        if (groups.some((g) => !g.subjectId)) groups = null;
+      }
       const k = [[...classIds].sort().join('|'), subjectId, [...teacherIds].sort().join('|')].join('#');
       const ex = s.lessons.find((x) => [[...x.classIds].sort().join('|'), x.subjectId, [...x.teacherIds].sort().join('|')].join('#') === k);
       // subjek yang diajar direkod pada profil guru (digunakan oleh cadangan relief "subjek sama")
-      teacherIds.forEach((id) => { const t = s.teachers.find((x) => x.id === id); if (t && Array.isArray(t.subjectIds) && !t.subjectIds.includes(subjectId)) t.subjectIds.push(subjectId); });
-      if (ex) { ex.perWeek = l.perWeek; ex.doubles = l.doubles; ex.roomId = roomId; res.updated++; continue; }
-      s.lessons.push({ id: uid('l'), classIds, subjectId, teacherIds, perWeek: l.perWeek, doubles: l.doubles, roomId });
+      const teach = groups ? groups.flatMap((g) => g.teacherIds.map((id) => [id, g.subjectId])) : teacherIds.map((id) => [id, subjectId]);
+      teach.forEach(([id, sid]) => { const t = s.teachers.find((x) => x.id === id); if (t && Array.isArray(t.subjectIds) && !t.subjectIds.includes(sid)) t.subjectIds.push(sid); });
+      if (ex) { ex.perWeek = l.perWeek; ex.doubles = l.doubles; ex.roomId = roomId; if (groups) ex.groups = groups; res.updated++; continue; }
+      s.lessons.push(Object.assign({ id: uid('l'), classIds, subjectId, teacherIds, perWeek: l.perWeek, doubles: l.doubles, roomId }, groups ? { groups } : {}));
       res.added++;
     }
     return res;
@@ -195,7 +202,7 @@
       sheets.push(sheet(TAB.subjek, [HEAD.subjek].concat(s.subjects.filter((x) => !TT.isAct(x)).map((x) => [x.name, x.short, x.heavy ? 'YA' : ''])), [34, 8, 14]));
       sheets.push(sheet(TAB.kelas, [HEAD.kelas].concat(s.classes.map((c) => [c.name, c.level || '', tn(c.homeroomId)])), [24, 18, 34]));
       sheets.push(sheet(TAB.bilik, [HEAD.bilik].concat(s.rooms.map((r) => [r.name, r.type || ''])), [28, 16]));
-      sheets.push(sheet(TAB.pelajaran, [HEAD.pelajaran].concat(s.lessons.filter((l) => !TT.isAct(l)).map((l) => [l.classIds.map(cn).join('; '), sn(l.subjectId), l.teacherIds.map(tn).join('; '), l.perWeek, l.doubles || 0, rn(l.roomId)])), [26, 28, 34, 16, 16, 20]));
+      sheets.push(sheet(TAB.pelajaran, [HEAD.pelajaran].concat(s.lessons.filter((l) => !TT.isAct(l) && !TT.groupsOf(l)).map((l) => [l.classIds.map(cn).join('; '), sn(l.subjectId), l.teacherIds.map(tn).join('; '), l.perWeek, l.doubles || 0, rn(l.roomId)])), [26, 28, 34, 16, 16, 20]));
     } else {
       sheets.push(sheet(TAB.guru, [HEAD.guru, [ex('Aminah binti Ali'), 'AMA', 'Sains', '', 7, 36], [ex('Kumar a/l Rajan'), 'KUM', 'Matematik', 'Penolong Kanan', 7, 36], [ex('Lim Mei Ling'), 'LML', 'Bahasa', '', 7, 36]], [34, 8, 18, 14, 18, 20]));
       sheets.push(sheet(TAB.subjek, [HEAD.subjek, [ex('Matematik'), 'MT', ''], [ex('Bahasa Melayu'), 'BM', ''], [ex('Pendidikan Jasmani'), 'PJ', 'YA']], [34, 8, 14]));

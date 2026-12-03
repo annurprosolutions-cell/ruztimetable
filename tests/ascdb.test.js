@@ -71,18 +71,22 @@ test('kumpulan serentak digabung: PJK lelaki/perempuan dan PI/PM', () => {
   const pj = find(d, 'PJPK');
   assert.strictEqual(pj.length, 1);
   assert.deepStrictEqual([pj[0].classes.sort(), pj[0].teachers.sort(), pj[0].perWeek, pj[0].doubles], [['1 ALFA', '1 BETA'], ['ALI BIN ABU', 'SITI BINTI AHMAD'], 2, 1]);
-  const pipm = d.lessons.filter((l) => l.subject === 'PI/PM');
+  const pipm = d.lessons.filter((l) => l.groups && l.groups.length > 1);
   assert.strictEqual(pipm.length, 1);
-  const a = pipm.find((l) => l.classes.includes('1 ALFA'));
-  assert.deepStrictEqual([a.classes.sort(), a.teachers.sort(), a.perWeek, a.doubles], [['1 ALFA', '1 BETA'], ['LIM MEI LING', 'USTAZ HAFIZ', 'USTAZAH AINA'], 4, 2]);
-  assert.ok(d.subjects.some((x) => x.name === 'PI/PM'));
-  assert.ok(!d.lessons.some((l) => (l.subject === 'PI' || l.subject === 'PM') && l.classes.includes('1 ALFA')), 'PI dan PM 1 ALFA digabung');
+  const a = pipm[0];
+  assert.deepStrictEqual([a.classes.slice().sort(), a.perWeek, a.doubles], [['1 ALFA', '1 BETA'], 4, 2]);
+  // setiap subjek ialah satu kumpulan dengan guru sendiri (bukan label gabungan "PI/PM")
+  const byS = Object.fromEntries(a.groups.map((g) => [g.subject, g.teachers.slice().sort()]));
+  assert.deepStrictEqual(byS, { PI: ['USTAZ HAFIZ', 'USTAZAH AINA'], PM: ['LIM MEI LING'] });
+  assert.deepStrictEqual(a.teachers.slice().sort(), ['LIM MEI LING', 'USTAZ HAFIZ', 'USTAZAH AINA']);
+  assert.ok(!d.subjects.some((x) => x.name === 'PI/PM'), 'tiada subjek tiruan PI/PM');
+  assert.ok(d.subjects.some((x) => x.name === 'PI') && d.subjects.some((x) => x.name === 'PM'));
 });
 
 test('guru yang sama mengajar dua kumpulan: kekal dua pelajaran (tidak boleh serentak)', () => {
   const d = TT.parseAscDb(sheets());
   const two = d.lessons.filter((l) => l.classes.join() === '2 ALFA');
-  assert.deepStrictEqual(two.map((l) => l.subject).sort(), ['PI', 'PM']);
+  assert.deepStrictEqual(two.map((l) => l.subject.name || l.subject).sort(), ['PI', 'PM']);
   assert.ok(two.every((l) => l.teachers.join() === 'KUMAR A/L RAJU'));
 });
 
@@ -138,6 +142,12 @@ test('diterap ke data sekolah: pelajaran, guru kelas dan subjek guru', () => {
   assert.strictEqual(s.classes.find((c) => c.name === '1 ALFA').homeroomId, ali.id);
   const subj = (id) => s.subjects.find((x) => x.id === id).name;
   assert.deepStrictEqual(ali.subjectIds.map(subj).sort(), ['BAHASA MELAYU', 'PJPK']);
-  const pipm = s.lessons.find((l) => subj(l.subjectId) === 'PI/PM' && l.classIds.length === 2);
+  const pipm = s.lessons.find((l) => l.groups && l.groups.length === 2);
+  assert.ok(pipm);
   assert.strictEqual(pipm.teacherIds.length, 3);
+  assert.deepStrictEqual(pipm.groups.map((g) => subj(g.subjectId)).sort(), ['PI', 'PM']);
+  assert.strictEqual(subj(pipm.subjectId), pipm.groups[0].subjectId ? subj(pipm.groups[0].subjectId) : '');
+  // guru PI mengajar PI sahaja (bukan PM) pada profilnya
+  const hafiz = s.teachers.find((t) => t.name === 'USTAZ HAFIZ');
+  assert.ok(hafiz.subjectIds.map(subj).includes('PI') && !hafiz.subjectIds.map(subj).includes('PM'));
 });

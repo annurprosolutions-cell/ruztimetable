@@ -90,8 +90,8 @@
   "id": "pi-pm",
   "topic": "Pelajaran",
   "q": "Pendidikan Islam dan Moral serentak, macam mana nak masukkan?",
-  "a": "Di Data > Pelajaran > Tambah, pilih mod \"Gabungan serentak\". Pilih kelas yang belajar serentak dan semua guru yang mengajar kumpulan masing-masing. Ia dikira satu slot untuk semua kelas dan semua guru itu.",
-  "tags": "pendidikan islam moral serentak gabungan pi pm elektif kumpulan kelas gabung dua guru",
+  "a": "Guna Data > Pelajaran > \"Pelajaran berkumpulan\". Pilih kelas, waktu seminggu, kemudian tambah dua kumpulan: PI dengan guru agama dan PM dengan guru Moral. Penjana meletak sekali pada waktu yang sama, dan relief diurus berasingan untuk setiap kumpulan. Import dari aSc membuat kumpulan ini secara automatik.",
+  "tags": "pendidikan islam moral serentak gabungan pi pm elektif kumpulan kelas gabung dua guru pelajaran berkumpulan",
   "link": "#pelajaran",
   "guru": false
  },
@@ -147,6 +147,15 @@
   "a": "Secara lalai guru kelas. Untuk tukar, Data > Kelas > Edit, pilih \"Guru bertugas PKM\". Guru bertugas dikira sibuk pada waktu PKM, jadi tidak dijadualkan mengajar kelas lain serentak. PKM tidak dikira dalam beban mengajar mingguan, tetapi dikira untuk had waktu sehari. Bila guru bertugas tidak hadir, Relief harian menunjukkan keperluan PKM untuk kelas itu.",
   "tags": "pkm guru bertugas guru kelas tukar guru pembentukan karakter relief pkm beban",
   "link": "#tetapan",
+  "guru": false
+ },
+ {
+  "id": "kumpulan-serentak",
+  "topic": "Pelajaran",
+  "q": "Dua subjek serentak untuk kelas yang sama (contoh Bahasa Cina dan Bahasa Arab, Quran dan Tasmik). Boleh?",
+  "a": "Boleh. Data > Pelajaran > \"Pelajaran berkumpulan\". Pilih kelas, waktu seminggu dan pasang berganda untuk satu blok, kemudian tambah kumpulan: setiap kumpulan ada subjek dan guru sendiri (boleh lebih daripada seorang). Penjana meletak blok sekali, dan semua guru dalam blok sibuk pada waktu itu. Bila seorang guru tidak hadir, relief hanya untuk kumpulannya (boleh guru ganti atau kelas kendiri) dan kumpulan lain tidak terjejas. Pelajaran biasa boleh ditukar melalui Edit > \"Tukar kepada pelajaran berkumpulan\". Semua kumpulan berkongsi kelas yang sama.",
+  "tags": "dua subjek serentak bahasa cina bahasa arab quran tasmik berpasangan pairing dua guru satu masa kelas sama kumpulan berkumpulan pecah murid elektif serentak 2 subjek",
+  "link": "#pelajaran",
   "guru": false
  },
  {
@@ -207,7 +216,7 @@
   "id": "pj-lelaki-perempuan",
   "topic": "Pelajaran",
   "q": "PJ lelaki dan perempuan dipisah. Macam mana masukkan?",
-  "a": "Guna mod \"Gabungan serentak\" di Data > Pelajaran: pilih kelas-kelas yang PJ-nya serentak, dan masukkan guru lelaki dan guru perempuan sebagai guru pelajaran itu. Bila import dari aSc, kumpulan Boys dan Girls digabung secara automatik.",
+  "a": "Jika PJ lelaki dan perempuan mempunyai guru berbeza dengan subjek yang sama, guna satu pelajaran dengan dua guru (Data > Pelajaran > Edit, pilih dua guru). Jika subjek berbeza serentak, guna \"Pelajaran berkumpulan\". Import dari aSc membuat ini secara automatik.",
   "tags": "pj pjk lelaki perempuan boys girls kumpulan pisah jantina gabungan serentak",
   "link": "#pelajaran",
   "guru": false

@@ -52,7 +52,7 @@
   };
   actions.ascPick = () => { UI.modalClose(); const f = document.getElementById('ascFile'); f.value = ''; f.click(); };
   actions.tplDownload = () => { UI.saveXlsx('templat-import-annur-time-table.xlsx', TT.templateSheets(S(), false)); UI.toast('Templat dimuat turun. Isi, kemudian pilih fail itu.'); };
-  actions.tplExport = () => { UI.saveXlsx(`data-${String(S().school.name).replace(/\W+/g, '-').toLowerCase()}.xlsx`, TT.templateSheets(S(), true)); UI.toast('Data semasa dieksport dalam format templat.'); };
+  actions.tplExport = () => { const n = S().lessons.filter((l) => TT.groupsOf(l)).length; UI.saveXlsx(`data-${String(S().school.name).replace(/\W+/g, '-').toLowerCase()}.xlsx`, TT.templateSheets(S(), true)); UI.toast(n ? `Data dieksport. ${n} pelajaran berkumpulan tidak termasuk dalam templat; guna backup JSON untuknya.` : 'Data semasa dieksport dalam format templat.'); };
   changes.ascFile = async (el) => {
     const f = el.files[0]; if (!f) return;
     try {
@@ -88,7 +88,7 @@
     const card = (k) => {
       if (k === 'lessons') {
         const L = d.lessons, key = (l) => [[...l.classes].map((x) => x.toLowerCase()).sort().join('|'), l.subject.toLowerCase(), [...l.teachers].map((x) => x.toLowerCase()).sort().join('|')].join('#');
-        return `<label class="impk"><input type="checkbox" name="impKind" value="lessons" checked><span><b>Pelajaran: ${L.length}</b><small>siapa mengajar apa, kelas dan waktu seminggu</small><em>${L.slice(0, 3).map((l) => esc(`${l.subject} ${l.classes.join('+')}`)).join(', ')}${L.length > 3 ? ', ...' : ''}</em></span></label>`;
+        return `<label class="impk"><input type="checkbox" name="impKind" value="lessons" checked><span><b>Pelajaran: ${L.length}</b><small>siapa mengajar apa, kelas dan waktu seminggu</small><em>${L.slice(0, 3).map((l) => esc(`${l.groups && l.groups.length > 1 ? l.groups.map((g) => g.subject).join('/') : l.subject} ${l.classes.join('+')}`)).join(', ')}${L.length > 3 ? ', ...' : ''}</em></span></label>`;
       }
       const have = new Set(exist[k].map((x) => x.name.trim().toLowerCase())), fresh = d[k].filter((x) => !have.has(x.name.trim().toLowerCase())).length;
       return `<label class="impk"><input type="checkbox" name="impKind" value="${k}" checked><span><b>${LBL[k]}: ${d[k].length}</b><small>${fresh} baharu${fresh < d[k].length ? `, ${d[k].length - fresh} sudah ada` : ''}</small><em>${d[k].slice(0, 4).map((x) => esc(x.name) + (x.code ? ` (${esc(x.code)})` : '')).join(', ')}${d[k].length > 4 ? ' ...' : ''}</em></span></label>`;
@@ -512,17 +512,18 @@
     pelajaran() {
       const s = S(), m = TT.maps(s), f = UI.lessonFilter;
       const placed = new Map(); s.placements.forEach((p) => placed.set(p.lessonId, (placed.get(p.lessonId) || 0) + p.len));
-      const list = s.lessons.filter((l) => !TT.isAct(l) && (!f.cls || l.classIds.includes(f.cls)) && (!f.teacher || l.teacherIds.includes(f.teacher)) && (!f.subject || l.subjectId === f.subject));
+      const list = s.lessons.filter((l) => !TT.isAct(l) && (!f.cls || l.classIds.includes(f.cls)) && (!f.teacher || l.teacherIds.includes(f.teacher)) && (!f.subject || l.subjectId === f.subject || (l.groups || []).some((g) => g.subjectId === f.subject)));
       const rows = list.map((l) => {
-        const sub = m.subject.get(l.subjectId) || {}, got = placed.get(l.id) || 0;
-        return `<tr><td>${esc(TT.classNames(s, l.classIds))}</td><td><span class="sw" style="background:${esc(sub.color || '#999')}"></span>${esc(sub.name || '?')}</td>
-          <td>${l.teacherIds.map((i) => esc((m.teacher.get(i) || {}).name)).join(' + ') || '<span class="bad">tiada guru</span>'}</td><td>${l.perWeek}</td><td>${l.doubles || ''}</td>
+        const lv = TT.lessonView(s, l, m), sub = lv.sub || {}, got = placed.get(l.id) || 0, gs = TT.groupsOf(l);
+        const tn = (ids) => ids.map((i) => esc((m.teacher.get(i) || {}).name)).join(' + ');
+        return `<tr><td>${esc(TT.classNames(s, l.classIds))}</td><td><span class="sw" style="background:${esc(sub.color || '#999')}"></span>${esc(lv.subName || '?')}${gs ? ' <span class="tag">berkumpulan</span>' : ''}</td>
+          <td>${gs ? gs.map((g) => `<div><small>${esc((m.subject.get(g.subjectId) || {}).short)}</small> ${tn(g.teacherIds) || '<span class="bad">tiada guru</span>'}</div>`).join('') : (tn(l.teacherIds) || '<span class="bad">tiada guru</span>')}</td><td>${l.perWeek}</td><td>${l.doubles || ''}</td>
           <td>${esc((m.room.get(l.roomId) || {}).name || '')}</td><td><span class="chip-s ${got < l.perWeek ? 'amber' : 'green'}">${got}/${l.perWeek}</span></td><td class="acts">${editBtn('pelajaran', l.id)}${delBtn('pelajaran', l.id)}</td></tr>`;
       }).join('');
       const sel = (key, label, arr, fn) => `<label class="fld sm"><span>${label}</span><select data-chg="lessonFilter" data-k="${key}"><option value="">Semua</option>${UI.optHtml(opts(arr, fn), f[key])}</select></label>`;
-      return `<div class="toolbar"><button class="btn primary" data-act="add-pelajaran">${UI.icon('plus')} Tambah pelajaran</button><button class="btn" data-act="ascImport">${UI.icon('upload')} Import / templat Excel</button><span class="grow"></span>
+      return `<div class="toolbar"><button class="btn primary" data-act="add-pelajaran">${UI.icon('plus')} Tambah pelajaran</button><button class="btn" data-act="add-grouped" title="Dua atau lebih subjek serentak untuk kelas yang sama, contoh Bahasa Cina dan Bahasa Arab">${UI.icon('layers')} Pelajaran berkumpulan</button><button class="btn" data-act="ascImport">${UI.icon('upload')} Import / templat Excel</button><span class="grow"></span>
         ${sel('cls', 'Kelas', s.classes, (c) => c.name)}${sel('teacher', 'Guru', s.teachers, (t) => t.name)}${sel('subject', 'Subjek', s.subjects, (x) => x.name)}</div>
-        <p class="hint">Pelajaran gabungan (contoh Pendidikan Islam / Moral) ialah satu pelajaran dengan beberapa kelas dan beberapa guru yang mengajar serentak.</p>
+        <p class="hint">Beberapa kelas dan guru mengajar subjek yang sama serentak: satu pelajaran biasa. Beberapa subjek berlainan serentak untuk kelas yang sama (contoh Bahasa Cina dan Bahasa Arab, atau PI dan Moral): <b>Pelajaran berkumpulan</b>, setiap kumpulan ada guru sendiri dan relief diurus berasingan.</p>
         <div class="tablewrap"><table class="tbl"><thead><tr><th>Kelas</th><th>Subjek</th><th>Guru</th><th>Waktu/mgg</th><th>Berganda</th><th>Bilik</th><th>Diletak</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="empty">Tiada pelajaran dipadankan.</td></tr>'}</tbody></table></div>`;
     }
   };
@@ -582,6 +583,7 @@
       const s = S();
       if (!id) { lessonWizard(); return; }
       const l = s.lessons.find((x) => x.id === id);
+      if (TT.groupsOf(l)) { groupDialog(l.id); return; }
       UI.openForm({
         title: 'Edit pelajaran', wide: true,
         values: { subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, perWeek: l.perWeek, doubles: l.doubles, roomId: l.roomId || '' },
@@ -590,13 +592,16 @@
           { key: 'classIds', label: 'Kelas (lebih daripada satu = gabungan serentak)', type: 'multi', options: opts(s.classes, (c) => c.name) },
           { key: 'teacherIds', label: 'Guru (lebih daripada satu = mengajar serentak)', type: 'multi', options: opts(s.teachers, (t) => t.name) },
           { key: 'perWeek', label: 'Waktu seminggu', type: 'number', min: 1, max: 20, required: true }, { key: 'doubles', label: 'Daripadanya berapa pasang waktu berganda', type: 'number', min: 0, max: 10 },
-          { key: 'roomId', label: 'Bilik', type: 'select', options: [{ v: '', t: '(tiada)' }].concat(opts(s.rooms, (r) => r.name)) }
+          { key: 'roomId', label: 'Bilik', type: 'select', options: [{ v: '', t: '(tiada)' }].concat(opts(s.rooms, (r) => r.name)) },
+          { key: 'toGroup', label: 'Tukar kepada pelajaran berkumpulan (tambah kumpulan subjek lain serentak)', type: 'checkbox' }
         ],
         onSave: (v) => {
           if (!v.classIds.length) return 'Pilih sekurang-kurangnya satu kelas.';
           if (!v.teacherIds.length) return 'Pilih sekurang-kurangnya satu guru.';
           if ((v.doubles || 0) * 2 > v.perWeek) return 'Pasang berganda terlalu banyak untuk bilangan waktu.';
+          const toGroup = v.toGroup; delete v.toGroup;
           Object.assign(l, v, { roomId: v.roomId || null, doubles: v.doubles || 0 });
+          if (toGroup) setTimeout(() => groupDialog(l.id), 60);
         }
       });
     }
@@ -607,6 +612,53 @@
     const s = S(), mine = s.teachers.filter((t) => t.subjectIds.includes(sid)), rest = s.teachers.filter((t) => !t.subjectIds.includes(sid));
     return (mine.length ? `<optgroup label="Mengajar subjek ini">${UI.optHtml(opts(mine, (t) => t.name), cur)}</optgroup>` : '') + `<optgroup label="Guru lain">${UI.optHtml(opts(rest, (t) => t.name), cur)}</optgroup>`;
   }
+  // ---------- pelajaran berkumpulan: satu blok, beberapa kumpulan serentak (subjek + guru sendiri) ----------
+  const G = () => UI._gl;
+  function groupDialog(id) {
+    const s = S(), l = id ? s.lessons.find((x) => x.id === id) : null;
+    if (!s.subjects.filter((x) => !TT.isAct(x)).length || !s.classes.length || !s.teachers.length) { UI.toast('Isi dahulu subjek, kelas dan guru.', 'err'); return; }
+    const first = s.subjects.find((x) => !TT.isAct(x)).id;
+    UI._gl = l
+      ? { id: l.id, classIds: l.classIds.slice(), perWeek: l.perWeek, doubles: l.doubles || 0, roomId: l.roomId || '', groups: (TT.groupsOf(l) || [{ subjectId: l.subjectId, teacherIds: l.teacherIds }]).map((g) => ({ subjectId: g.subjectId, teacherIds: g.teacherIds.slice() })) }
+      : { id: '', classIds: [], perWeek: 3, doubles: 0, roomId: '', groups: [{ subjectId: first, teacherIds: [] }, { subjectId: s.subjects.filter((x) => !TT.isAct(x))[1] ? s.subjects.filter((x) => !TT.isAct(x))[1].id : first, teacherIds: [] }] };
+    groupRender();
+  }
+  function groupRender() {
+    const s = S(), g = G(), subs = opts(s.subjects.filter((x) => !TT.isAct(x)), (x) => x.name);
+    const body = `<p class="hint">Satu blok diletak sekali oleh penjana. Setiap kumpulan mengajar subjeknya sendiri pada waktu yang sama kepada kelas yang dipilih. Guru dalam blok tidak boleh mengajar tempat lain pada waktu itu. Bila seorang guru tidak hadir, relief hanya untuk kumpulannya.</p>
+      <div class="fld"><span>Kelas (murid dipecahkan kepada kumpulan di bawah)</span><div class="multi">${s.classes.map((c) => `<label class="chk"><input type="checkbox" data-chg="glClass" value="${esc(c.id)}"${g.classIds.includes(c.id) ? ' checked' : ''}>${esc(c.name)}</label>`).join('')}</div></div>
+      <div class="grid3"><label class="fld"><span>Waktu seminggu</span><input type="number" min="1" max="20" data-chg="glNum" data-k="perWeek" value="${g.perWeek}"></label>
+        <label class="fld"><span>Pasang berganda</span><input type="number" min="0" max="10" data-chg="glNum" data-k="doubles" value="${g.doubles}"></label>
+        <label class="fld"><span>Bilik</span><select data-chg="glRoom"><option value="">(tiada)</option>${UI.optHtml(opts(s.rooms, (r) => r.name), g.roomId)}</select></label></div>
+      ${g.groups.map((x, i) => `<section class="card sub"><div class="ch"><h3>Kumpulan ${i + 1}</h3>${g.groups.length > 2 ? `<button class="btn sm danger" data-act="glDel" data-i="${i}">Buang</button>` : ''}</div>
+        <label class="fld"><span>Subjek</span><select data-chg="glSubj" data-i="${i}">${UI.optHtml(subs, x.subjectId)}</select></label>
+        <div class="fld"><span>Guru kumpulan ini (boleh lebih daripada seorang)</span><div class="multi">${s.teachers.map((t) => `<label class="chk"><input type="checkbox" data-chg="glTeach" data-i="${i}" value="${esc(t.id)}"${x.teacherIds.includes(t.id) ? ' checked' : ''}>${esc(t.name)}</label>`).join('')}</div></div></section>`).join('')}
+      <div class="row"><button class="btn" data-act="glAdd">+ Tambah kumpulan</button></div><div id="formErr" class="err"></div>`;
+    UI.modalOpen(g.id ? 'Edit pelajaran berkumpulan' : 'Pelajaran berkumpulan', body, '<button class="btn" data-act="modalClose">Batal</button><button class="btn primary" data-act="glSave">Simpan</button>', true);
+  }
+  changes.glClass = (el) => { const g = G(); g.classIds = el.checked ? [...new Set([...g.classIds, el.value])] : g.classIds.filter((x) => x !== el.value); };
+  changes.glNum = (el) => { G()[el.dataset.k] = Math.max(0, num(el.value, 0)); };
+  changes.glRoom = (el) => { G().roomId = el.value; };
+  changes.glSubj = (el) => { G().groups[+el.dataset.i].subjectId = el.value; };
+  changes.glTeach = (el) => { const x = G().groups[+el.dataset.i]; x.teacherIds = el.checked ? [...new Set([...x.teacherIds, el.value])] : x.teacherIds.filter((t) => t !== el.value); };
+  actions['add-grouped'] = () => groupDialog('');
+  actions.glAdd = () => { const g = G(); g.groups.push({ subjectId: g.groups[0].subjectId, teacherIds: [] }); groupRender(); };
+  actions.glDel = (el) => { G().groups.splice(+el.dataset.i, 1); groupRender(); };
+  actions.glSave = () => {
+    const s = S(), g = G(), err = document.getElementById('formErr'), fail = (m) => { if (err) err.textContent = m; };
+    if (!g.classIds.length) return fail('Pilih sekurang-kurangnya satu kelas.');
+    if (!(g.perWeek > 0)) return fail('Isi waktu seminggu.');
+    if (g.doubles * 2 > g.perWeek) return fail('Pasang berganda terlalu banyak untuk bilangan waktu.');
+    if (g.groups.length < 2) return fail('Pelajaran berkumpulan perlu sekurang-kurangnya dua kumpulan.');
+    const subj = g.groups.map((x) => x.subjectId); if (new Set(subj).size !== subj.length) return fail('Setiap kumpulan mesti ada subjek berbeza. Untuk subjek sama dengan guru berlainan, pilih lebih daripada seorang guru dalam satu kumpulan.');
+    for (const [i, x] of g.groups.entries()) if (!x.teacherIds.length) return fail(`Kumpulan ${i + 1} belum ada guru.`);
+    const all = g.groups.flatMap((x) => x.teacherIds); if (new Set(all).size !== all.length) return fail('Seorang guru tidak boleh berada dalam dua kumpulan serentak.');
+    const groups = g.groups.map((x, i) => ({ id: 'g' + (i + 1), subjectId: x.subjectId, teacherIds: x.teacherIds.slice() }));
+    const data = { classIds: g.classIds.slice(), perWeek: g.perWeek, doubles: g.doubles, roomId: g.roomId || null, groups, subjectId: groups[0].subjectId, teacherIds: [...new Set(all)] };
+    if (g.id) Object.assign(s.lessons.find((x) => x.id === g.id), data); else s.lessons.push(Object.assign({ id: TT.uid('l') }, data));
+    UI._gl = null; UI.modalClose(); UI.dataTab = 'pelajaran'; UI.commit();
+  };
+
   function lessonWizard() {
     const s = S();
     if (!s.subjects.length || !s.classes.length || !s.teachers.length) { UI.toast('Isi dahulu subjek, kelas dan guru.', 'err'); return; }
@@ -655,14 +707,14 @@
   actions.del = (el) => {
     const { kind, id } = el.dataset, s = S();
     const arr = { guru: 'teachers', subjek: 'subjects', kelas: 'classes', bilik: 'rooms', pelajaran: 'lessons' }[kind];
-    const used = kind === 'subjek' ? s.lessons.filter((l) => l.subjectId === id).length
+    const used = kind === 'subjek' ? s.lessons.filter((l) => l.subjectId === id || (l.groups || []).some((g) => g.subjectId === id)).length
       : kind === 'guru' ? s.lessons.filter((l) => l.teacherIds.includes(id)).length
         : kind === 'kelas' ? s.lessons.filter((l) => l.classIds.includes(id)).length
           : kind === 'bilik' ? s.lessons.filter((l) => l.roomId === id).length : 0;
     const msg = used ? `Item ini dipakai dalam ${used} pelajaran. Padam akan membuang rujukan itu (pelajaran tanpa kelas atau guru perlu dibetulkan). Teruskan?` : 'Padam item ini?';
     UI.confirm(msg, () => {
       s[arr] = s[arr].filter((x) => x.id !== id);
-      if (kind === 'subjek') s.lessons = s.lessons.filter((l) => l.subjectId !== id);
+      if (kind === 'subjek') { s.lessons.forEach((l) => { if (Array.isArray(l.groups)) l.groups = l.groups.filter((g) => g.subjectId !== id); }); TT.syncLessonGroups(s); s.lessons = s.lessons.filter((l) => l.subjectId !== id); }
       if (kind === 'kelas') { s.lessons = s.lessons.filter((l) => l.classIds.some((c) => c !== id)); s.lessons.forEach((l) => { l.classIds = l.classIds.filter((c) => c !== id); }); }
       if (kind === 'guru') {
         s.classes.forEach((c) => { if (c.homeroomId === id) c.homeroomId = null; if (c.actTeacherId === id) c.actTeacherId = ''; });

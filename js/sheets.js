@@ -57,8 +57,8 @@
       Kelas: [['id', 'nama', 'tingkatan', 'guru_kelas_id', 'guru_kelas (rujukan)', 'set_waktu', 'guru_aktiviti_id']]
         .concat(s.classes.map((c) => [c.id, c.name, c.level == null ? '' : c.level, c.homeroomId || '', tname(c.homeroomId), c.timeSet || '', c.actTeacherId || ''])),
       Bilik: [['id', 'nama', 'jenis']].concat(s.rooms.map((r) => [r.id, r.name, r.type || ''])),
-      Pelajaran: [['id', 'kelas_id', 'subjek_id', 'guru_id', 'waktu_seminggu', 'berganda', 'bilik_id', 'kelas (rujukan)', 'subjek (rujukan)', 'guru (rujukan)']]
-        .concat(s.lessons.map((l) => [l.id, list(l.classIds), l.subjectId, list(l.teacherIds), l.perWeek, l.doubles || 0, l.roomId || '', TT.classNames(s, l.classIds), sname(l.subjectId), l.teacherIds.map(tname).join(' + ')])),
+      Pelajaran: [['id', 'kelas_id', 'subjek_id', 'guru_id', 'waktu_seminggu', 'berganda', 'bilik_id', 'kelas (rujukan)', 'subjek (rujukan)', 'guru (rujukan)', 'kumpulan']]
+        .concat(s.lessons.map((l) => [l.id, list(l.classIds), l.subjectId, list(l.teacherIds), l.perWeek, l.doubles || 0, l.roomId || '', TT.classNames(s, l.classIds), TT.groupsOf(l) ? TT.groupsOf(l).map((g) => sname(g.subjectId)).join(' / ') : sname(l.subjectId), TT.groupsOf(l) ? TT.groupsOf(l).map((g) => `${sname(g.subjectId)}: ${g.teacherIds.map(tname).join(' + ')}`).join(' | ') : l.teacherIds.map(tname).join(' + '), TT.groupsOf(l) ? JSON.stringify(l.groups) : ''])),
       Jadual: [['unit', 'pelajaran_id', 'panjang', 'hari', 'waktu', 'dikunci', 'hari (rujukan)', 'masa (rujukan)', 'pelajaran (rujukan)']]
         .concat(s.placements.map((p) => {
           const l = m.lesson.get(p.lessonId), sl = l && (TT.multiTime(s) || TT.perDay(s)) ? TT.slots(s, l && TT.multiTime(s) ? TT.lessonSetIdx(s, l, m.cls) : 0, p.day) : slots;
@@ -120,7 +120,8 @@
     s.rooms = rowsOf(tabs, 'Bilik').filter((r) => str(r.id)).map((r) => ({ id: str(r.id), name: str(r.nama), type: str(r.jenis) }));
     s.lessons = rowsOf(tabs, 'Pelajaran').filter((r) => str(r.id)).map((r) => ({
       id: str(r.id), classIds: split(r.kelas_id), subjectId: str(r.subjek_id), teacherIds: split(r.guru_id),
-      perWeek: num(r.waktu_seminggu, 0), doubles: num(r.berganda, 0), roomId: str(r.bilik_id) || null
+      perWeek: num(r.waktu_seminggu, 0), doubles: num(r.berganda, 0), roomId: str(r.bilik_id) || null,
+      ...(str(r.kumpulan) ? (() => { try { const g = JSON.parse(str(r.kumpulan)); return Array.isArray(g) ? { groups: g } : {}; } catch (e) { return {}; } })() : {})
     }));
     s.placements = rowsOf(tabs, 'Jadual').filter((r) => str(r.unit)).map((r) => ({
       unit: str(r.unit), lessonId: str(r.pelajaran_id), len: num(r.panjang, 1), day: num(r.hari, 1) - 1, start: num(r.waktu, 1) - 1, locked: yes(r.dikunci)

@@ -257,6 +257,7 @@
 
   // buang penempatan yatim (pelajaran dipadam / bilangan waktu berubah)
   TT.reconcile = (s) => {
+    TT.syncLessonGroups(s);
     const len = new Map(TT.buildUnits(s).map((u) => [u.id, u.len]));
     const seen = new Set();
     s.placements = s.placements.filter((p) => {
@@ -384,10 +385,42 @@
     return ids.map((i) => m.get(i)).filter(Boolean).join(', ');
   };
 
+  // ---------- pelajaran berkumpulan ----------
+  // Satu blok (satu unit dalam penjana) dengan beberapa kumpulan serentak, setiap satu ada subjek dan guru sendiri
+  // (contoh Bahasa Cina dan Bahasa Arab untuk kelas yang sama pada waktu yang sama). l.groups = [{ id, subjectId, teacherIds }].
+  // l.teacherIds sentiasa gabungan semua guru kumpulan dan l.subjectId = subjek kumpulan pertama, supaya penjana, semakan
+  // bertindih, beban dan paparan lama terus berfungsi tanpa perubahan.
+  TT.groupsOf = (l) => (l && Array.isArray(l.groups) && l.groups.length > 1 ? l.groups : null);
+  TT.groupOfTeacher = (l, tid) => { const g = TT.groupsOf(l); return g ? g.find((x) => x.teacherIds.includes(tid)) || null : null; };
+  // subjek dan guru yang dipaparkan. kind 'teacher' + tid: hanya kumpulan guru itu. Selain itu semua kumpulan.
+  TT.lessonView = (s, l, m, kind, tid) => {
+    const subj = (id) => m.subject.get(id) || { short: '?', name: '?' };
+    const tshort = (ids) => ids.map((i) => (m.teacher.get(i) || {}).short).filter(Boolean).join('/');
+    const gs = TT.groupsOf(l);
+    if (!gs) { const sub = subj(l.subjectId); return { sub, subShort: sub.short, subName: sub.name, teachers: tshort(l.teacherIds), grouped: false }; }
+    if (kind === 'teacher' && tid) {
+      const g = gs.find((x) => x.teacherIds.includes(tid));
+      if (g) { const sub = subj(g.subjectId); return { sub, subShort: sub.short, subName: sub.name, teachers: tshort(g.teacherIds), grouped: true }; }
+    }
+    const subs = gs.map((g) => subj(g.subjectId));
+    return { sub: subs[0], subShort: subs.map((x) => x.short).join('/'), subName: subs.map((x) => x.name).join(' / '),
+      teachers: gs.map((g) => `${subj(g.subjectId).short} ${tshort(g.teacherIds)}`).join(' · '), grouped: true };
+  };
+  // pastikan l.teacherIds dan l.subjectId sepadan dengan kumpulan; kumpulan dengan subjek hilang dibuang; kurang 2 kumpulan = biasa
+  TT.syncLessonGroups = (s) => {
+    const tids = new Set(s.teachers.map((t) => t.id)), sids = new Set(s.subjects.map((x) => x.id));
+    for (const l of s.lessons) {
+      if (!Array.isArray(l.groups)) { delete l.groups; continue; }
+      const gs = l.groups.map((g, i) => ({ id: g.id || 'g' + (i + 1), subjectId: g.subjectId, teacherIds: [...new Set((g.teacherIds || []).filter((t) => tids.has(t)))] })).filter((g) => sids.has(g.subjectId));
+      if (gs.length < 2) { if (gs.length === 1) { l.subjectId = gs[0].subjectId; l.teacherIds = gs[0].teacherIds; } delete l.groups; continue; }
+      l.groups = gs; l.subjectId = gs[0].subjectId; l.teacherIds = [...new Set(gs.flatMap((g) => g.teacherIds))];
+    }
+    return s;
+  };
+
   TT.lessonLabel = (s, l) => {
     const m = TT.maps(s);
-    const sub = m.subject.get(l.subjectId);
-    return `${sub ? sub.short : '?'} ${TT.classNames(s, l.classIds)}`.trim();
+    return `${TT.lessonView(s, l, m).subShort || '?'} ${TT.classNames(s, l.classIds)}`.trim();
   };
 
   TT.fmtDate = (iso) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
@@ -463,6 +496,11 @@
       if (!l.teacherIds.length) out.push({ sev: 'warn', msg: TT.isAct(l) ? `Kelas ${TT.classNames(s, l.classIds)}: tiada guru bertugas ${(m.subject.get(l.subjectId) || {}).name || TT.ACT_LABEL}. Isi guru kelas, atau pilih guru bertugas dalam borang kelas.` : `Pelajaran "${lab}" tiada guru` });
       if (!(l.perWeek > 0)) out.push({ sev: 'warn', msg: `Pelajaran "${lab}" bilangan waktu seminggu 0` });
       if (new Set(l.teacherIds).size !== l.teacherIds.length) out.push({ sev: 'error', msg: `Pelajaran "${lab}" guna guru yang sama dua kali` });
+      if (TT.groupsOf(l)) {
+        const all = l.groups.flatMap((g) => g.teacherIds);
+        if (new Set(all).size !== all.length) out.push({ sev: 'error', msg: `Pelajaran berkumpulan "${lab}": seorang guru tidak boleh berada dalam dua kumpulan serentak` });
+        l.groups.forEach((g) => { if (!g.teacherIds.length) out.push({ sev: 'warn', msg: `Pelajaran berkumpulan "${lab}": kumpulan ${(m.subject.get(g.subjectId) || {}).name || '?'} tiada guru` }); });
+      }
       if (tm.multi && new Set(l.classIds.map((c) => tm.classSet.get(c) || 0)).size > 1) out.push({ sev: 'error', msg: `Pelajaran gabungan "${lab}" mencampurkan kelas daripada set waktu berlainan` });
       l.classIds.forEach((c) => cLoad.set(c, (cLoad.get(c) || 0) + (l.perWeek | 0)));
       if (l.roomId) rLoad.set(l.roomId, (rLoad.get(l.roomId) || 0) + (l.perWeek | 0));

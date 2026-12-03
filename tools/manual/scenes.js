@@ -519,6 +519,55 @@ module.exports = [
       await h.shot('pkm-jadual', { wait: 5000 });
       await h.say('Jana jadual. PKM berada pada waktunya setiap hari, dan guru bertugas tidak dijadualkan mengajar kelas lain ketika itu.');
       await h.say('Bila guru bertugas tidak hadir, Relief harian terus menunjukkan keperluan PKM untuk kelas itu.');
+      await h.end('Seterusnya: Pelajaran berkumpulan');
+    }
+  },
+  {
+    id: 'V18', file: '18-pelajaran-berkumpulan', title: 'Pelajaran berkumpulan', sub: 'Dua subjek serentak untuk kelas yang sama, dengan relief berasingan',
+    async run(h) {
+      const { pg } = h;
+      // contoh Bahasa Cina dan Bahasa Arab (data contoh sahaja)
+      await pg.evaluate(() => {
+        const s = UI.state;
+        [['Bahasa Cina', 'BC', '#dc2626'], ['Bahasa Arab', 'BA', '#0d9488']].forEach(([name, short, color]) => { if (!s.subjects.some((x) => x.short === short)) s.subjects.push({ id: TT.uid('s'), name, short, color, heavy: false }); });
+        UI.render();
+      });
+      await h.title('Pelajaran berkumpulan', 'Dua subjek serentak untuk kelas yang sama, contoh Bahasa Cina dan Bahasa Arab');
+      await h.nav('data'); await h.tab('dataTab', 'pelajaran');
+      await h.say('Murid satu kelas dipecahkan: sebahagian belajar Bahasa Cina, sebahagian Bahasa Arab, pada waktu yang sama.');
+      await h.click('button[data-act="add-grouped"]', { after: 900 });
+      await h.say('Pelajaran berkumpulan: satu blok, beberapa kumpulan. Pilih kelas dan bilangan waktu seminggu.');
+      await h.click('.overlay label.chk:has-text("1 Amanah") input', { after: 400 });
+      await h.select('.overlay select[data-chg="glSubj"][data-i="0"]', { label: 'Bahasa Cina' });
+      await h.select('.overlay select[data-chg="glSubj"][data-i="1"]', { label: 'Bahasa Arab' });
+      await h.click('.overlay section.card.sub:nth-of-type(1) label.chk:has-text("Priya Nair") input', { after: 400 });
+      await h.click('.overlay section.card.sub:nth-of-type(2) label.chk:has-text("Khairul Anuar") input', { after: 400 });
+      await pg.fill('.overlay input[data-k="perWeek"]', '2'); await pg.dispatchEvent('.overlay input[data-k="perWeek"]', 'change');
+      await pg.fill('.overlay input[data-k="doubles"]', '1'); await pg.dispatchEvent('.overlay input[data-k="doubles"]', 'change');
+      await h.shot('kumpulan-dialog');
+      await h.say('Setiap kumpulan ada subjek dan guru sendiri. Boleh lebih daripada seorang guru dalam satu kumpulan.');
+      await h.click('[data-act="glSave"]', { after: 1200 });
+      await h.shot('kumpulan-senarai');
+      await h.say('Dalam senarai, pelajaran ini bertanda berkumpulan dengan guru setiap kumpulan.');
+      await h.nav('jadual', { after: 600 });
+      await h.click('button[data-act="generate"]', { after: 600 });
+      await pg.selectOption('#gMode', 'fresh'); await pg.selectOption('#gEffort', '2000');
+      await h.click('button[data-act="genStart"]', { after: 600 });
+      await pg.waitForFunction(() => !document.querySelector('.overlay') && UI.lastGen, null, { timeout: 30000 }).catch(() => {});
+      await h.W(700);
+      await pg.evaluate(() => { const c = [...document.querySelectorAll('td.cell.filled')].find((x) => /BC\/BA/.test(x.innerText)); if (c) c.scrollIntoView({ block: 'center' }); });
+      await h.shot('kumpulan-jadual', { wait: 5000 });
+      await h.say('Penjana meletak blok sekali. Jadual kelas menunjuk kedua-dua kumpulan, dan guru hanya nampak kumpulannya.');
+      // relief: guru kumpulan Bahasa Arab tidak hadir
+      await pg.evaluate(() => {
+        const s = UI.state, l = s.lessons.find((x) => x.groups), t = l.groups[1].teacherIds[0], p = s.placements.find((x) => x.lessonId === l.id);
+        const iso = '2026-11-02'; // tarikh jam tetap rakaman
+        s.absences.push({ id: 'kg1', date: iso, teacherId: t, from: null, to: null, reason: 'MC' });
+        UI.prefs.relief = Object.assign(UI.prefs.relief || {}, { date: iso, tab: 'harian' }); UI.render();
+      });
+      await h.nav('relief', { after: 900 });
+      await h.shot('kumpulan-relief', { wait: 1500 });
+      await h.say('Bila guru Bahasa Arab tidak hadir, relief hanya untuk kumpulan Bahasa Arab. Kumpulan Bahasa Cina terus belajar.');
       await h.end('Terima kasih. WhatsApp 011-2087 9149');
     }
   }

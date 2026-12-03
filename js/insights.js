@@ -70,7 +70,7 @@
       if (!l || !l.teacherIds.includes(tid)) continue;
       const k = TT.lessonSetIdx(s, l, m.cls);
       out.push({
-        kind: 'kelas', k, p0: pl.start, p1: pl.start + pl.len - 1, lesson: l, subject: m.subject.get(l.subjectId),
+        kind: 'kelas', k, p0: pl.start, p1: pl.start + pl.len - 1, lesson: l, subject: TT.lessonView(s, l, m, 'teacher', tid).sub,
         classes: TT.classNames(s, l.classIds), room: (m.room.get(l.roomId) || {}).name || '', absent: !!TT.absentAt(s, iso, tid, pl.start, k, tm)
       });
     }
@@ -79,7 +79,7 @@
       if (r.status !== 'assigned' || r.reliefTeacherId !== tid) continue;
       const l = m.lesson.get(r.lessonId);
       out.push({
-        kind: 'relief', k: TT.setOfClasses(s, r.classIds), p0: r.periods[0], p1: r.periods[r.periods.length - 1], lesson: l, subject: l && m.subject.get(l.subjectId),
+        kind: 'relief', k: TT.setOfClasses(s, r.classIds), p0: r.periods[0], p1: r.periods[r.periods.length - 1], lesson: l, subject: m.subject.get(r.subjectId) || (l && m.subject.get(l.subjectId)),
         classes: TT.classNames(s, r.classIds), room: (l && (m.room.get(l.roomId) || {}).name) || '', forTeacher: m.teacher.get(r.absentTeacherId) || null
       });
     }

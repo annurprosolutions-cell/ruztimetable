@@ -198,17 +198,17 @@
         comp.forEach((m) => merged.push(m));
         continue;
       }
-      const names = [];
-      const freq = new Map(); comp.forEach((m) => freq.set(m.subject.name, (freq.get(m.subject.name) || 0) + 1));
-      [...freq.entries()].sort((a, b) => b[1] - a[1]).forEach(([n]) => { if (!names.includes(n)) names.push(n); });
-      const subject = names.length === 1 ? comp[0].subject
-        : { name: names.map((n) => (comp.find((m) => m.subject.name === n).subject.code || n)).join('/'), code: names.map((n) => (comp.find((m) => m.subject.name === n).subject.code || n)).join('/') };
-      merged.push({ classes: [...new Set(comp.flatMap((m) => m.classes))], teachers: [...new Set(comp.flatMap((m) => m.teachers))], subject, groups: [], perWeek: comp[0].perWeek, doubles: comp[0].doubles, room: '', row: comp[0].row });
+      // kumpulan serentak: satu pelajaran berkumpulan, setiap subjek satu kumpulan dengan guru sendiri
+      const bySubj = new Map();
+      comp.forEach((m) => { const k = key(m.subject.name); if (!bySubj.has(k)) bySubj.set(k, { subject: m.subject, teachers: [] }); m.teachers.forEach((t) => { if (!bySubj.get(k).teachers.includes(t)) bySubj.get(k).teachers.push(t); }); });
+      const gs = [...bySubj.values()];
+      const classes = [...new Set(comp.flatMap((m) => m.classes))], teachers = [...new Set(comp.flatMap((m) => m.teachers))];
+      merged.push({ classes, teachers, subject: gs[0].subject, groups: [], sgroups: gs.length > 1 ? gs.map((g) => ({ subject: g.subject.name, teachers: g.teachers })) : [], perWeek: comp[0].perWeek, doubles: comp[0].doubles, room: '', row: comp[0].row });
       mergedFrom += comp.length;
     }
     lessons = whole.concat(merged);
-    lessons.forEach((l) => addSubj(l.subject));
-    out.lessons = lessons.map((l) => ({ classes: l.classes, subject: l.subject.name, teachers: l.teachers, perWeek: l.perWeek, doubles: l.doubles, room: l.room || '', row: l.row }));
+    lessons.forEach((l) => { addSubj(l.subject); (l.sgroups || []).forEach((g) => addSubj(subjOf(g.subject) || { name: g.subject, code: g.subject })); });
+    out.lessons = lessons.map((l) => ({ classes: l.classes, subject: l.subject.name, teachers: l.teachers, groups: (l.sgroups || []).length > 1 ? l.sgroups : undefined, perWeek: l.perWeek, doubles: l.doubles, room: l.room || '', row: l.row }));
     out.subjects.sort((a, b) => a.name.localeCompare(b.name));
 
     // had guru: aSc tidak menyimpan had harian, jadi had diambil daripada beban sebenar (seminggu / 5 hari + 2, minimum 7,
@@ -228,7 +228,7 @@
     if (noTeacher.size) warn(S, 0, `Baris tanpa guru tidak diimport (${[...noTeacher.values()].reduce((a, b) => a + b, 0)}): ${fmt(noTeacher)}. Rehat ditetapkan di Tetapan > Waktu & rehat; perhimpunan dan aktiviti sekolah di Tetapan > Sekatan serentak.`);
     if (noClass.size) warn(S, 0, `Tugas tanpa kelas tidak diimport (${[...noClass.values()].reduce((a, b) => a + b, 0)}): ${fmt(noClass)}.`);
     if (triples) warn(S, 0, `${triples} kad 3 waktu (Triple) diimport sebagai 1 waktu berganda + 1 waktu tunggal.`);
-    if (mergedFrom) warn(S, 0, `${mergedFrom} pelajaran kumpulan (cth lelaki/perempuan, PI/PM, elektif) digabung menjadi pelajaran serentak dengan beberapa guru.`);
+    if (mergedFrom) warn(S, 0, `${mergedFrom} pelajaran kumpulan (cth lelaki/perempuan, PI/PM, elektif) menjadi pelajaran berkumpulan (satu blok, setiap subjek satu kumpulan dengan guru sendiri).`);
     if (raised) warn(gr ? gr.sh.name : 'Guru', 0, `${raised} guru diberi had mengajar sehari lebih daripada 7 (hingga ${topDay}) ikut beban seminggu dalam aSc. Ubah di Data > Guru jika perlu.`);
     if (withOff) warn(gr ? gr.sh.name : 'Guru', 0, `${withOff} guru ada "Masa Off" dalam aSc. Tidak diimport kerana nombor waktu aSc mungkin berbeza dengan susunan waktu sekolah dalam app; isi waktu tidak boleh di profil guru.`);
     out.skipped = (sheets || []).map((x) => x.name).filter((n) => !used.has(n));
