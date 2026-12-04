@@ -495,6 +495,13 @@
       if (!l.classIds.length) out.push({ sev: 'error', msg: `Pelajaran "${lab}" tiada kelas` });
       if (!l.teacherIds.length) out.push({ sev: 'warn', msg: TT.isAct(l) ? `Kelas ${TT.classNames(s, l.classIds)}: tiada guru bertugas ${(m.subject.get(l.subjectId) || {}).name || TT.ACT_LABEL}. Isi guru kelas, atau pilih guru bertugas dalam borang kelas.` : `Pelajaran "${lab}" tiada guru` });
       if (!(l.perWeek > 0)) out.push({ sev: 'warn', msg: `Pelajaran "${lab}" bilangan waktu seminggu 0` });
+      // peraturan hari/waktu subjek: anggaran kapasiti (petak yang dibenarkan) mesti cukup untuk waktu seminggu
+      const rules = TT.lessonRules(s, l);
+      if (rules.length && l.perWeek > 0) {
+        const P = TT.slots(s, TT.lessonSetIdx(s, l, m.cls)).length;
+        const cap = Math.min(...rules.map((r) => r.hari.reduce((a, d) => a + (r.bebas === d || !r.waktu.length ? P : r.waktu.filter((p) => p <= P).length), 0)));
+        if (cap < l.perWeek) out.push({ sev: 'error', msg: `Pelajaran "${lab}": peraturan hari/waktu subjek hanya beri ${cap} petak, tetapi perlu ${l.perWeek} waktu seminggu. Tambah hari atau waktu dibenarkan.` });
+      }
       if (new Set(l.teacherIds).size !== l.teacherIds.length) out.push({ sev: 'error', msg: `Pelajaran "${lab}" guna guru yang sama dua kali` });
       if (TT.groupsOf(l)) {
         const all = l.groups.flatMap((g) => g.teacherIds);
@@ -541,6 +548,26 @@
     return out;
   };
 
+  // peraturan hari-waktu subjek (contoh PJ): subjek.aturan = { hari: [indeks hari], waktu: [nombor waktu 1-based], bebas: indeks hari }
+  // hari tak dalam senarai = tidak boleh; waktu kosong = semua waktu; hari "bebas" tidak terikat kepada senarai waktu
+  TT.subjectRule = (s, subjectId) => {
+    const x = (s.subjects || []).find((y) => y.id === subjectId), a = x && x.aturan;
+    if (!a || !Array.isArray(a.hari) || !a.hari.length) return null;
+    return { nama: x.name, hari: a.hari.map(Number), waktu: (a.waktu || []).map(Number).filter((p) => p >= 1), bebas: a.bebas == null ? null : +a.bebas };
+  };
+  // semua peraturan subjek bagi satu pelajaran (pelajaran berkumpulan: setiap subjek kumpulan mesti dipatuhi)
+  TT.lessonRules = (s, l) => {
+    const sids = l.groups && l.groups.length ? l.groups.map((g) => g.subjectId) : [l.subjectId];
+    return [...new Set(sids)].map((id) => TT.subjectRule(s, id)).filter(Boolean);
+  };
+  // sah jika hari d dibenarkan dan setiap waktu yang diduduki (start 0-based, len petak) ada dalam senarai waktu
+  TT.ruleAllows = (r, d, start, len) => {
+    if (!r.hari.includes(d)) return false;
+    if (r.bebas === d || !r.waktu.length) return true;
+    for (let k = 0; k < len; k++) if (!r.waktu.includes(start + k + 1)) return false;
+    return true;
+  };
+
   // semak sama ada satu penempatan sah (tanpa melihat kos lembut). `ignore` = unit yang dianggap tiada.
   TT.checkPlacement = (s, unitId, day, start, ignore, ctx) => {
     ignore = ignore || new Set([unitId]);
@@ -552,6 +579,8 @@
     const l = m.lesson.get(unit.lessonId), k = TT.lessonSetIdx(s, l, m.cls), st = tm.sets[k];
     if (day < 0 || day >= days.length || start < 0 || start + unit.len > st.limit[day]) return { ok: false, reason: 'Di luar waktu sekolah hari itu', blockers: [] };
     if (!TT.slotsOpen(tm, k, day, start, unit.len)) return { ok: false, reason: 'Tiada kelas pada waktu ini hari itu', blockers: [] };
+    const badRule = TT.lessonRules(s, l).find((r) => !TT.ruleAllows(r, day, start, unit.len));
+    if (badRule) return { ok: false, reason: `${badRule.nama} tidak dibenarkan pada waktu ini (peraturan hari/waktu subjek)`, blockers: [] };
     for (let j = 1; j < unit.len; j++) {
       if (st.slots[start + j].breakBefore) return { ok: false, reason: 'Waktu berganda tidak boleh melintasi rehat', blockers: [] };
     }

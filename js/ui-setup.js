@@ -495,8 +495,16 @@
       return bar('guru', 'add-guru', 'guru') + `<div class="tablewrap"><table class="tbl"><thead><tr><th>Nama</th><th>Kod</th><th>Panitia</th><th>Subjek</th><th>Waktu/mgg</th><th>Slot tak boleh</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="empty">Belum ada guru.</td></tr>'}</tbody></table></div>`;
     },
     subjek() {
-      const rows = S().subjects.filter((x) => !TT.isAct(x)).map((x) => `<tr><td><span class="sw" style="background:${esc(x.color)}"></span>${esc(x.name)}</td><td>${esc(x.short)}</td><td>${x.heavy ? 'Ya (pagi)' : ''}</td><td class="acts">${editBtn('subjek', x.id)}${delBtn('subjek', x.id)}</td></tr>`).join('');
-      return bar('subjek', 'add-subjek', 'subjek') + `<div class="tablewrap"><table class="tbl"><thead><tr><th>Subjek</th><th>Kod</th><th>Utamakan pagi</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty">Belum ada subjek.</td></tr>'}</tbody></table></div>`;
+      const sj = S(), dn = TT.days(sj);
+      const aturText = (a) => {
+        if (!a) return '';
+        const hari = a.hari.map((d) => (dn[d] || {}).name || '?').join(', ');
+        const waktu = a.waktu && a.waktu.length ? `Waktu ${a.waktu.join(', ')}` : 'semua waktu';
+        const bebas = a.bebas != null && (dn[a.bebas] || {}).name ? ` · ${dn[a.bebas].name} bebas` : '';
+        return `${esc(hari)}<br><small>${esc(waktu)}${bebas}</small>`;
+      };
+      const rows = sj.subjects.filter((x) => !TT.isAct(x)).map((x) => `<tr><td><span class="sw" style="background:${esc(x.color)}"></span>${esc(x.name)}</td><td>${esc(x.short)}</td><td>${x.heavy ? 'Ya (pagi)' : ''}</td><td>${aturText(x.aturan) || '<small>Tiada</small>'}</td><td class="acts">${editBtn('subjek', x.id)}${delBtn('subjek', x.id)}</td></tr>`).join('');
+      return bar('subjek', 'add-subjek', 'subjek') + `<div class="tablewrap"><table class="tbl"><thead><tr><th>Subjek</th><th>Kod</th><th>Utamakan pagi</th><th>Hari / waktu dibenarkan</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">Belum ada subjek.</td></tr>'}</tbody></table></div>`;
     },
     kelas() {
       const s = S(), m = TT.maps(s);
@@ -552,12 +560,26 @@
       });
     },
     subjek: (id) => {
-      const s = S(), x = id ? s.subjects.find((y) => y.id === id) : null;
+      const s = S(), x = id ? s.subjects.find((y) => y.id === id) : null, a = x && x.aturan;
+      const dayOpts = TT.days(s).map((d, i) => ({ v: String(i), t: d.name }));
+      const ks = [0, ...(s.timeSets || []).map((_, i) => i + 1)];
+      const nP = Math.max(1, ...ks.map((k) => TT.slots(s, k).length));
       UI.openForm({
-        title: x ? 'Edit subjek' : 'Tambah subjek', values: x ? { name: x.name, short: x.short, color: x.color, heavy: x.heavy } : { color: PAL[s.subjects.length % PAL.length] },
+        title: x ? 'Edit subjek' : 'Tambah subjek', wide: true,
+        values: x ? { name: x.name, short: x.short, color: x.color, heavy: x.heavy, hariAtur: a ? a.hari.map(String) : [], waktuAtur: a ? (a.waktu || []).map(String) : [], bebasAtur: a && a.bebas != null ? String(a.bebas) : '' } : { color: PAL[s.subjects.length % PAL.length] },
         fields: [{ key: 'name', label: 'Nama subjek', required: true }, { key: 'short', label: 'Kod ringkas', hint: 'Contoh BM, MT, SN' }, { key: 'color', label: 'Warna', type: 'color' },
-          { key: 'heavy', label: 'Subjek berat: utamakan waktu pagi', type: 'checkbox' }],
-        onSave: (v) => { const o = x || { id: TT.uid('s') }; Object.assign(o, v, { short: v.short || v.name.slice(0, 3).toUpperCase() }); if (!x) s.subjects.push(o); }
+          { key: 'heavy', label: 'Subjek berat: utamakan waktu pagi', type: 'checkbox' },
+          { key: 'hariAtur', label: 'Hari yang dibenarkan (kosong = semua hari)', type: 'multi', options: dayOpts, hint: 'Contoh PJ: Selasa hingga Jumaat sahaja.' },
+          { key: 'waktuAtur', label: 'Waktu yang dibenarkan (kosong = semua waktu)', type: 'multi', options: Array.from({ length: nP }, (_, i) => ({ v: String(i + 1), t: `Waktu ${i + 1}` })), hint: 'Contoh PJ: waktu 1 dan 2 sahaja.' },
+          { key: 'bebasAtur', label: 'Hari yang bebas waktu (pengecualian)', type: 'select', options: [{ v: '', t: 'Tiada pengecualian' }].concat(dayOpts), hint: 'Contoh: Isnin, PJ boleh pada mana-mana waktu.' }],
+        onSave: (v) => {
+          const { hariAtur, waktuAtur, bebasAtur, ...rest } = v;
+          const hari = hariAtur.map(Number).sort((p, q) => p - q);
+          const aturan = hari.length ? { hari, waktu: waktuAtur.map(Number).sort((p, q) => p - q), bebas: bebasAtur === '' ? null : Number(bebasAtur) } : null;
+          const o = x || { id: TT.uid('s') };
+          Object.assign(o, rest, { short: rest.short || rest.name.slice(0, 3).toUpperCase(), aturan });
+          if (!x) s.subjects.push(o);
+        }
       });
     },
     kelas: (id) => {

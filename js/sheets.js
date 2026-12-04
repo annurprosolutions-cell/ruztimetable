@@ -51,7 +51,7 @@
         ['masa_ikut_hari', yn(s.school.perDayTime)],
         ['masa_hari_set_utama', Object.keys(s.dayTimes || {}).length || Object.keys(s.dayOff || {}).length ? JSON.stringify({ dayTimes: s.dayTimes, dayOff: s.dayOff }) : '']],
       Waktu: [['label', 'mula', 'tamat', 'jenis']].concat(s.periods.map((p) => [p.label, p.start, p.end, p.type === 'break' ? 'rehat' : p.type === 'act' ? 'aktiviti' : 'belajar'])),
-      Subjek: [['id', 'nama', 'kod', 'warna', 'subjek_berat']].concat(s.subjects.map((x) => [x.id, x.name, x.short, x.color, yn(x.heavy)])),
+      Subjek: [['id', 'nama', 'kod', 'warna', 'subjek_berat', 'aturan']].concat(s.subjects.map((x) => [x.id, x.name, x.short, x.color, yn(x.heavy), x.aturan ? JSON.stringify(x.aturan) : ''])),
       Guru: [['id', 'nama', 'kod', 'panitia', 'subjek_id', 'had_sehari', 'had_seminggu', 'kecuali_relief', 'tidak_boleh (hari-waktu)', 'subjek (rujukan)', 'jawatan']]
         .concat(s.teachers.map((t) => [t.id, t.name, t.short, t.dept || '', list(t.subjectIds), t.maxPerDay, t.maxPerWeek, yn(t.noRelief), unavail(t), t.subjectIds.map(sname).join(', '), t.role || ''])),
       Kelas: [['id', 'nama', 'tingkatan', 'guru_kelas_id', 'guru_kelas (rujukan)', 'set_waktu', 'guru_aktiviti_id']]
@@ -82,6 +82,14 @@
       const o = {}; head.forEach((h, i) => { o[h] = r[i] == null ? '' : r[i]; }); return o;
     });
   };
+  // aturan hari/waktu subjek disimpan sebagai JSON; kosong atau rosak = tiada peraturan
+  const parseAturan = (v) => {
+    try {
+      const a = JSON.parse(str(v) || 'null');
+      if (!a || !Array.isArray(a.hari) || !a.hari.length) return null;
+      return { hari: a.hari.map(Number).filter((d) => d >= 0), waktu: (a.waktu || []).map(Number).filter((p) => p >= 1), bebas: a.bebas == null ? null : Number(a.bebas) };
+    } catch (e) { return null; }
+  };
   const kv = (tabs, name) => { const o = {}; rowsOf(tabs, name).forEach((r) => { o[str(r.kunci)] = r.nilai; }); return o; };
   TT.sheetMeta = (tabs) => kv(tabs, 'Meta');
 
@@ -108,9 +116,12 @@
     try { if (str(sk.masa_hari_set_utama)) { const x = JSON.parse(str(sk.masa_hari_set_utama)); s.dayTimes = x.dayTimes || {}; s.dayOff = x.dayOff || {}; } } catch (e) { /* abaikan */ }
     const per = rowsOf(tabs, 'Waktu').map((r) => ({ label: str(r.label), start: hhmm(r.mula), end: hhmm(r.tamat), type: /rehat|break/i.test(str(r.jenis)) ? 'break' : /aktiviti|act/i.test(str(r.jenis)) ? 'act' : 'lesson' }));
     if (per.length) s.periods = per;
-    s.subjects = rowsOf(tabs, 'Subjek').filter((r) => str(r.id)).map((r) => ({
-      id: str(r.id), name: str(r.nama), short: str(r.kod) || str(r.nama).slice(0, 3).toUpperCase(), color: str(r.warna) || '#64748b', heavy: yes(r.subjek_berat)
-    }));
+    s.subjects = rowsOf(tabs, 'Subjek').filter((r) => str(r.id)).map((r) => {
+      const o = { id: str(r.id), name: str(r.nama), short: str(r.kod) || str(r.nama).slice(0, 3).toUpperCase(), color: str(r.warna) || '#64748b', heavy: yes(r.subjek_berat) };
+      const ar = parseAturan(r.aturan);
+      if (ar) o.aturan = ar;
+      return o;
+    });
     s.teachers = rowsOf(tabs, 'Guru').filter((r) => str(r.id)).map((r) => {
       const un = {};
       split(r['tidak_boleh (hari-waktu)']).forEach((k) => { const [d, p] = k.split('-').map(Number); if (d >= 1 && p >= 1) un[`${d - 1}-${p - 1}`] = true; });

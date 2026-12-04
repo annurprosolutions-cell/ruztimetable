@@ -85,6 +85,7 @@
           i: this.units.length, id: u.id, li, lessonId: u.lessonId, len: u.len, k: this.lSet[li],
           cs, ts, r: l.roomId && this.rIdx.has(l.roomId) ? this.rIdx.get(l.roomId) : -1,
           heavy: heavy.get(l.subjectId) || false, day: -1, start: -1, locked: false, act: TT.isAct ? TT.isAct(l) : false, actSlot: l.actSlot,
+          rules: TT.lessonRules ? TT.lessonRules(state, l) : [],
           load: Math.max(0, ...l.teacherIds.map((t) => tLoad.get(t) || 0))
         });
       }
@@ -159,6 +160,8 @@
       for (let k = 1; k < u.len; k++) if (st.brk[s + k]) return false;
       // slot aktiviti kelas (PKM) hanya untuk aktiviti itu; aktiviti hanya pada slotnya
       if (u.act) { if (s !== u.actSlot) return false; } else for (let k = 0; k < u.len; k++) if (st.act[s + k]) return false;
+      // peraturan hari/waktu subjek (contoh PJ hanya petak 1-2, kecuali Isnin)
+      for (const r of u.rules) if (!TT.ruleAllows(r, d, s, u.len)) return false;
       const own = u.day === d ? u.len : 0;
       const [a0, a1] = this._atoms(u, s, d);
       for (const t of u.ts) {
