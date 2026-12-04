@@ -14,6 +14,9 @@ function setup() {
   s.subjects.push(pj);
   const t = s.teachers[7];
   const l = { id: 'lpj', classIds: [cls.id], subjectId: pj.id, teacherIds: [t.id], perWeek: 3, doubles: 0, roomId: null };
+  // kelas sampel sudah penuh: buang satu pelajaran supaya 3 waktu PJ muat (tanpa ini jadual mustahil dan unit lain tercicir)
+  const idx = s.lessons.findIndex((x) => x.classIds.includes(cls.id) && x.perWeek >= 3 && !x.groups);
+  s.lessons.splice(idx, 1);
   s.lessons.push(l);
   TT.reconcile(s);
   return { s, pj, l, cls };
@@ -41,13 +44,15 @@ test('checkPlacement menolak waktu di luar peraturan subjek', () => {
 
 test('penjana: PJ hanya diletak pada hari dan waktu yang dibenarkan', () => {
   const { s, l } = setup();
-  s.placements = TT.generate(s, { seed: 11, improveMs: 0 }).placements;
+  const r = TT.generate(s, { seed: 11, improveMs: 0 });
+  s.placements = r.placements;
   const ctx = TT.placeCtx(s);
   const mine = s.placements.filter((p) => p.lessonId === l.id || (ctx.units.get(p.unit) || {}).lessonId === l.id);
-  assert.ok(mine.length >= 1, 'PJ mesti diletak');
+  assert.strictEqual(r.unplaced.length, 0, JSON.stringify(r.unplaced.slice(0, 2)));
+  assert.strictEqual(mine.length, 3, 'ketiga-tiga waktu PJ mesti diletak');
   for (const p of mine) {
-    const r = { hari: [0, 1, 2, 3, 4], waktu: [1, 2], bebas: 0 };
-    assert.ok(TT.ruleAllows(r, p.day, p.start, p.len || 1), `hari ${p.day} waktu ${p.start + 1} melanggar peraturan`);
+    const rule = { hari: [0, 1, 2, 3, 4], waktu: [1, 2], bebas: 0 };
+    assert.ok(TT.ruleAllows(rule, p.day, p.start, p.len || 1), `hari ${p.day} waktu ${p.start + 1} melanggar peraturan`);
   }
 });
 
