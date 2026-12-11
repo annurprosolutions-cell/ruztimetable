@@ -23,5 +23,5 @@ window.APP_CONFIG = {
   // Kunci pilihan: sama dengan SURVEY_KEY dalam Script properties Apps Script. Kosong = tiada semakan kunci.
   surveyKey: '',
   // Maklumat sokongan yang dipaparkan di halaman Bantuan (pilihan)
-  support: { whatsapp: '01120879149', email: 'annurprosolutions@gmail.com' }
+  support: { whatsapp: '01120879149', email: 'annurprosolutions@gmail.com', telegram: 'https://t.me/+HRS3m7vD6bs0MDk1' }
 };

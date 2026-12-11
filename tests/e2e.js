@@ -648,7 +648,9 @@ async function sheetsFlow(b) {
     assert.ok(dst.reliefs.filter((r) => r.status === 'assigned').length >= 4);
     assert.strictEqual(await dm.pg.evaluate(() => localStorage.getItem('jadual-sekolah-v1')), null, 'data sekolah sebenar tidak disentuh');
     assert.ok(await dm.pg.evaluate(() => !!localStorage.getItem('jadual-demo-v1')));
-    assert.ok((await dm.pg.locator('.demobar a.pill').getAttribute('href')).startsWith('https://wa.me/601120879149'));
+    assert.ok((await dm.pg.locator('.demobar a.pill.w').getAttribute('href')).startsWith('https://wa.me/601120879149'));
+    assert.strictEqual(await dm.pg.locator('.demobar a[href^="https://t.me/"]').getAttribute('href'), 'https://t.me/+HRS3m7vD6bs0MDk1', 'demo ada butang group Telegram');
+    assert.strictEqual(await dm.pg.locator('.demobar a[href^="https://t.me/"]').getAttribute('target'), '_blank');
     assert.strictEqual(await dm.pg.locator('button.avatar').count(), 1);
     await dm.pg.click('button[data-act="menu"][data-m="role"]');
     await dm.pg.click('button[data-act="setRole"][data-r="guru"]');

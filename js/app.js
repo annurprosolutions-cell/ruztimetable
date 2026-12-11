@@ -98,7 +98,7 @@
     if (!UI.demo) return '';
     const sup = CFG.support || {}, wa = sup.whatsapp ? `https://wa.me/${UI.waNumber(sup.whatsapp)}?text=${encodeURIComponent('Saya berminat dengan Annur Time Table (selepas cuba demo).')}` : '';
     return `<div class="demobar"><span><b>MOD DEMO</b> · Data contoh sahaja. Klik, ubah dan jana jadual dengan bebas. Data demo disimpan dalam pelayar anda sahaja. Hanya jawapan survey dihantar kepada kami.</span>
-      <span class="dbtns"><button class="pill o" data-act="demoReset">${UI.icon('refresh')} Set semula</button>${wa ? `<a class="pill w" href="${wa}" target="_blank" rel="noopener">${UI.icon('message')} Berminat? WhatsApp kami</a>` : sup.email ? `<a class="pill w" href="mailto:${esc(sup.email)}">Berminat? Hubungi kami</a>` : ''}</span></div>`;
+      <span class="dbtns"><button class="pill o" data-act="demoReset">${UI.icon('refresh')} Set semula</button>${sup.telegram ? `<a class="pill o" href="${esc(sup.telegram)}" target="_blank" rel="noopener">${UI.icon('message')} Group Telegram</a>` : ''}${wa ? `<a class="pill w" href="${wa}" target="_blank" rel="noopener">${UI.icon('message')} Berminat? WhatsApp kami</a>` : sup.email ? `<a class="pill w" href="mailto:${esc(sup.email)}">Berminat? Hubungi kami</a>` : ''}</span></div>`;
   }
   UI.actions.demoReset = () => UI.confirm('Set semula demo? Semua perubahan anda dibuang dan data contoh asal dimuatkan semula.', () => {
     UI.toast('Menyediakan demo...');
