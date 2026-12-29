@@ -42,7 +42,7 @@
       .map((k) => k.split('-').map((x) => +x + 1).join('-')).join(',');
     return {
       Meta: [['kunci', 'nilai'], ['format', FORMAT], ['dikemaskini', meta.updatedAt || ''], ['oleh', meta.by || ''], ['aplikasi', meta.app || '']],
-      Sekolah: [['kunci', 'nilai'], ['nama', s.school.name], ['minggu', s.school.weekMode], ['had_waktu_sehari', list(s.dayLimits)], ['tetapan_relief', JSON.stringify(s.settings.relief)],
+      Sekolah: [['kunci', 'nilai'], ['nama', s.school.name], ['minggu', s.school.weekMode], ['had_waktu_sehari', list(s.dayLimits)], ['tetapan_relief', JSON.stringify(s.settings.relief)], ['had_berturut_guru', TT.maxRun(s) || ''],
         ['warna', TT.validHex(s.school.color) ? s.school.color : ''], ['logo', TT.validLogo(s.school.logo) ? s.school.logo : ''],
         ['sheet_guru', s.school.guruSheet || ''], ['nama_pautan_guru', s.school.guruSlug || ''], ['kata_laluan_pentadbir', (s.auth && s.auth.admin) || ''],
         ['waktu_berbeza', yn(s.school.multiTime)], ['nama_set_utama', s.school.mainSetName || ''],
@@ -107,6 +107,7 @@
     const lim = split(sk.had_waktu_sehari).map(Number).filter(Number.isFinite);
     if (lim.length) s.dayLimits = lim;
     try { if (str(sk.tetapan_relief)) s.settings.relief = Object.assign(TT.defaultRelief(), JSON.parse(str(sk.tetapan_relief))); } catch (e) { /* kekal nilai asal */ }
+    s.settings.jana = { maxRun: num(sk.had_berturut_guru, 0) }; s.settings.jana.maxRun = TT.maxRun(s);
     s.school.multiTime = yes(sk.waktu_berbeza);
     if (str(sk.nama_set_utama)) s.school.mainSetName = str(sk.nama_set_utama);
     try { if (str(sk.set_waktu_lain)) s.timeSets = JSON.parse(str(sk.set_waktu_lain)); } catch (e) { /* abaikan */ }

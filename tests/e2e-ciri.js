@@ -92,8 +92,26 @@ const step = (m) => console.log('  ok  ' + m);
     assert.deepStrictEqual([res.errs, res.clash, res.multi], [0, 0, true]);
     assert.ok(res.un <= 3, `waktu tidak diletak: ${res.un}`);
     await tab('teacher');
-    assert.ok(await pg.locator('table.grid.atoms').count(), 'paparan guru ikut masa');
-    assert.ok(await pg.locator('.banner', { hasText: 'Waktu berbeza ikut set' }).count());
+    // guru satu set: jadual biasa ikut waktu setnya; guru merentas set: garis masa. Bilangan blok mesti sama dengan penempatan
+    const views = await pg.evaluate(() => {
+      // salinan data: guru pertama hanya mengajar kelas set kedua (semua guru demo merentas set)
+      const asal = UI.state, s = UI.state = JSON.parse(JSON.stringify(asal)), t0 = s.teachers[0].id;
+      const buang = new Set(s.lessons.filter((l) => l.teacherIds.includes(t0) && TT.lessonSetIdx(s, l) === 0).map((l) => l.id));
+      s.lessons = s.lessons.filter((l) => !buang.has(l.id)); s.placements = s.placements.filter((p) => !buang.has(p.lessonId));
+      const tm = TT.timeModel(s), m = TT.maps(s), out = { one: 0, mix: 0, bad: [], over: [] };
+      for (const ax of ['left', 'top']) for (const t of s.teachers) {
+        UI.prefs.dayAxis = ax; UI.view = { type: 'teacher', id: t.id }; UI.render();
+        const mix = TT.setsUsed(s, tm, 'teacher', t.id).length > 1, n = s.placements.filter((p) => m.lesson.get(p.lessonId).teacherIds.includes(t.id)).length;
+        const el = document.querySelector(mix ? '.tl' : 'table.grid:not(.atoms)'), got = el ? el.querySelectorAll(mix ? '.tl-i' : 'td.cell.filled').length : -1;
+        if (got !== n) out.bad.push([t.name, mix, n, got]);
+        out[mix ? 'mix' : 'one']++;
+        document.querySelectorAll('.tl-i,td.cell').forEach((c) => { const r = c.getBoundingClientRect(); c.querySelectorAll('.sub,.meta,.bl,b,span:not(.cbtn),small').forEach((x) => { if (x.closest('.cbtn,.lockd')) return; const q = x.getBoundingClientRect(); if (q.width && (q.right > r.right + 1 || q.bottom > r.bottom + 1)) out.over.push(x.textContent); }); });
+      }
+      UI.state = asal; UI.prefs.dayAxis = 'top'; UI.view = { type: 'teacher', id: s.teachers[0].id }; UI.render();
+      return out;
+    });
+    assert.deepStrictEqual([views.bad, views.over], [[], []]);
+    assert.ok(views.one > 0 && views.mix > 0, JSON.stringify(views));
     await tab('mclass');
     assert.strictEqual(await pg.locator('h3.seth').count(), 2, 'induk kelas dipecah ikut set');
     step(`set Tahap 1 (rehat awal) + Tahap 2, kelas ikut tahun, jana: 0 konflik, 0 guru bertindih masa (${res.A} potongan masa)`);
@@ -119,8 +137,22 @@ const step = (m) => console.log('  ok  ' + m);
     assert.ok(!s.placements.some((p) => p.day === 2 && p.start + p.len > 6 && p.start <= 7), 'tiada kelas Rabu waktu 7-8');
     assert.strictEqual(await pg.evaluate(() => TT.validate(UI.state).issues.filter((i) => i.sev === 'error').length), 0);
     await tab('teacher');
-    assert.ok(await pg.locator('td.cell.unav span', { hasText: 'Mesyuarat guru' }).count() >= 2, 'jadual guru tunjuk nama sekatan');
+    assert.ok(await pg.locator('td.cell.unav span', { hasText: 'Mesyuarat guru' }).count() === 1, 'jadual guru tunjuk nama sekatan sekali');
+    assert.strictEqual(await pg.locator('td.cell.unav[rowspan="2"]', { hasText: 'Mesyuarat guru' }).count(), 1, 'dua waktu bersebelahan digabung');
     step('sekatan Rabu waktu 7-8 untuk semua guru: dihormati penjana, dipapar dalam jadual guru');
+
+    // ---- had waktu mengajar berturut-turut ----
+    await pg.click('button[data-act="generate"]');
+    await pg.selectOption('#gRun', '3'); await pg.selectOption('#gEffort', '2000');
+    await pg.evaluate(() => { UI.lastGen = null; });
+    await pg.click('button[data-act="genStart"]');
+    await pg.waitForFunction(() => UI.lastGen && !document.querySelector('.overlay'), null, { timeout: 90000 });
+    s = await st();
+    assert.strictEqual(s.settings.jana.maxRun, 3, 'had disimpan');
+    assert.ok(await pg.locator('.banner', { hasText: '3 waktu berturut-turut' }).count());
+    assert.strictEqual(await pg.evaluate(() => UI.lastGen.metrics.maxRun), 3, 'had sampai ke worker');
+    await pg.evaluate(() => { UI.state.settings.jana.maxRun = 0; UI.save(); });
+    step('had berturut-turut: dipilih dalam dialog Jana, disimpan, dipapar dalam ringkasan');
 
     // ---- hari di kiri + Excel ----
     console.log('Paparan dan muat turun');

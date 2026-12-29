@@ -294,6 +294,15 @@
   "guru": false
  },
  {
+  "id": "jana-berturut",
+  "topic": "Jadual",
+  "q": "Waktu mengajar guru berderet dalam jadual. Macam mana nak elak?",
+  "a": "Jadual > Jana jadual > \"Had waktu mengajar berturut-turut\". Pilih maksimum 2 atau 3 waktu, kemudian jana. Rehat atau satu waktu kosong memutuskan urutan. Jika ruang tidak cukup, pelajaran tetap diletak dan nama guru yang melebihi had disenaraikan di atas jadual dan dalam Laporan. Had lebih ketat bermakna lebih banyak waktu kosong guru di antara kelas.",
+  "tags": "jana jadual guru mengajar berderet deret berturut-turut straight tanpa henti penat had maksimum selang jarak",
+  "link": "#jana",
+  "guru": false
+ },
+ {
   "id": "relief-berturut",
   "topic": "Relief",
   "q": "Guru jadi 3 atau 4 waktu berturut-turut (kelas sendiri + relief). Macam mana elak?",

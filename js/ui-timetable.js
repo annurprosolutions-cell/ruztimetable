@@ -34,7 +34,8 @@
   }
 
   // Paparan jadual. Kelas (atau semua paparan bila satu set waktu): baris = waktu set itu.
-  // Guru/bilik bila waktu berbeza ikut set: baris = potongan masa (atom), supaya kelas Tahap 1 dan 2 tersusun ikut masa.
+  // Guru/bilik yang hanya guna satu set waktu: sama seperti kelas, ikut waktu set itu.
+  // Guru/bilik merentas set: garis masa (timelineHtml), setiap pelajaran menunjukkan masanya sendiri. Excel guna atom.
   // axis 'top' = hari di atas (lalai), 'left' = hari di sebelah kiri.
   UI.dayAxis = () => (UI.prefs.dayAxis === 'left' ? 'left' : 'top');
   // nama sekatan serentak "Semua guru" (cth Perhimpunan) yang menutup waktu ini bagi kelas; kosong jika tiada
@@ -52,8 +53,8 @@
   };
   UI.gridModel = (kind, id) => {
     const s = S(), m = TT.maps(s), tm = TT.timeModel(s), days = TT.days(s);
-    const atomMode = tm.multi && kind !== 'class';
-    const k = kind === 'class' ? (tm.classSet.get(id) || 0) : 0;
+    const used = kind === 'class' ? [tm.classSet.get(id) || 0] : TT.setsUsed(s, tm, kind, id);
+    const atomMode = tm.multi && used.length > 1, k = atomMode ? 0 : used[0];
     const rows = [];
     if (atomMode) tm.atoms.forEach((a, i) => rows.push({ label: a.start, time: `${a.start}-${a.end}`, idx: i }));
     else {
@@ -78,8 +79,9 @@
       if (t) {
         const un = TT.teacherUnavail(s, t);
         blocked = (d, r) => {
-          if (!atomMode) { const v = un[`${d}-${r}`]; return v ? (typeof v === 'string' ? v : 'tidak boleh') : ''; }
-          const hit = Object.keys(un).find((key) => { const [dd, p] = key.split('-').map(Number); const sp = tm.span[0][d] && tm.span[0][d][p]; return dd === d && sp && sp[0] <= r && r < sp[1]; });
+          if (!tm.multi) { const v = un[`${d}-${r}`]; return v ? (typeof v === 'string' ? v : 'tidak boleh') : ''; }
+          const me = atomMode ? [r, r + 1] : tm.span[k][d] && tm.span[k][d][r]; if (!me) return '';
+          const hit = Object.keys(un).find((key) => { const [dd, p] = key.split('-').map(Number); const sp = tm.span[0][d] && tm.span[0][d][p]; return dd === d && sp && sp[0] < me[1] && me[0] < sp[1]; });
           return hit ? (typeof un[hit] === 'string' ? un[hit] : 'tidak boleh') : '';
         };
       }
@@ -90,13 +92,66 @@
     const dayTime = (d, r, n) => { const a = st.daySlots[d] && st.daySlots[d][r], b = st.daySlots[d] && st.daySlots[d][r + (n || 1) - 1]; return a ? `${a.start}-${(b || a).end}` : ''; };
     const open = (d, r) => atomMode || !st.open[d] || !!st.open[d][r];
     if (perDay) rows.forEach((x) => { x.time = ''; });
-    return { s, m, tm, days, rows, lim, at, atomMode, blocked, k, perDay, dayTime, open };
+    return { s, m, tm, days, rows, lim, at, atomMode, blocked, k, used, perDay, dayTime, open };
   };
+
+  // nama sekatan dalam petak: perkataan yang lebih panjang daripada lebar petak disengetkan supaya tidak melimpah
+  const blkLabel = (text, cols) => {
+    const w = Math.max(...String(text).split(/\s+/).map((x) => x.length));
+    return `<span class="bl${w > 8 * cols ? ' tilt' : ''}">${esc(text)}</span>`;
+  };
+
+  // Garis masa untuk guru / bilik yang merentas set waktu. Kedudukan dan saiz blok ikut masa sebenar,
+  // jadi tiada lajur bertingkat-tingkat; masa mula dan tamat ditulis dalam blok.
+  function timelineHtml(g, kind, id, bad, axis) {
+    const { s, m, tm, days, used } = g, left = axis === 'left', M = TT.toMin;
+    const ends = days.map((_, d) => Math.max(0, ...used.map((k) => { const n = tm.sets[k].limit[d]; return n > 0 ? M(tm.sets[k].daySlots[d][n - 1].end) : 0; })));
+    let t0 = Math.min(...used.flatMap((k) => tm.sets[k].daySlots.map((x) => (x[0] ? M(x[0].start) : 1440)))), t1 = Math.max(...ends);
+    t0 = Math.floor(t0 / 30) * 30; t1 = Math.max(t0 + 30, Math.ceil(t1 / 30) * 30);
+    const len = t1 - t0, pc = (v) => (((v - t0) / len) * 100).toFixed(3) + '%', wd = (v) => ((v / len) * 100).toFixed(3) + '%';
+    const box = (a, b) => (left ? `left:${pc(a)};width:${wd(b - a)}` : `top:${pc(a)};height:${wd(b - a)}`);
+    const hhmm = (v) => `${String((v / 60) | 0).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+    const ticks = []; for (let v = t0; v <= t1; v += 30) ticks.push(v);
+    const t = kind === 'teacher' && m.teacher.get(id), un = t ? TT.teacherUnavail(s, t) : {};
+    const lane = (d) => {
+      let h = ticks.slice(1, -1).map((v) => `<i class="tl-g${v % 60 ? ' half' : ''}" style="${left ? 'left' : 'top'}:${pc(v)}"></i>`).join('');
+      if (ends[d] < t1) h += `<div class="tl-off" style="${box(Math.max(t0, ends[d]), t1)}"></div>`;
+      // sekatan: waktu set utama hari itu, yang bersebelahan dengan nama sama digabung
+      const bl = [];
+      tm.sets[0].daySlots[d].forEach((sl, p) => {
+        const v = un[`${d}-${p}`]; if (!v || p >= tm.sets[0].limit[d]) return;
+        const name = typeof v === 'string' ? v : 'tidak boleh', a = Math.max(t0, M(sl.start)), b = Math.min(t1, M(sl.end)), last = bl[bl.length - 1];
+        if (!(a < b)) return;
+        if (last && last.name === name && last.b === a) last.b = b; else bl.push({ name, a, b });
+      });
+      h += bl.map((x) => `<div class="tl-b" style="${box(x.a, x.b)}" title="${esc(x.name)} ${hhmm(x.a)}-${hhmm(x.b)}">${blkLabel(x.name, left ? (x.b - x.a) / 30 : 2)}</div>`).join('');
+      const items = placementsFor(kind, id, m).filter((p) => p.day === d).map((pl) => {
+        const l = m.lesson.get(pl.lessonId), ds = tm.sets[TT.lessonSetIdx(s, l, m.cls)].daySlots[d], a = ds[pl.start], b = ds[pl.start + pl.len - 1] || a;
+        return a ? { pl, l, a: M(a.start), b: M(b.end), time: `${a.start}-${b.end}` } : null;
+      }).filter(Boolean).sort((x, y) => x.a - y.a);
+      let end = -1;
+      for (const x of items) {
+        const v = TT.lessonView(s, x.l, m, kind, kind === 'teacher' ? id : ''), sub = v.sub || {}, mins = x.b - x.a;
+        const cN = x.l.classIds.map((i) => (m.cls.get(i) || {}).name).filter(Boolean).join(', '), rm = kind === 'room' ? v.teachers : (m.room.get(x.l.roomId) || {}).name;
+        const lap = x.a < end; end = Math.max(end, x.b);
+        h += `<div class="tl-i${mins < 25 ? ' short' : ''}${lap ? ' lap' : ''}${bad.has(x.pl.unit) ? ' bad' : ''}" style="${tint(sub.color)};${box(x.a, x.b)}" title="${esc(`${x.time} ${v.subName || ''} ${cN}${rm ? ' · ' + rm : ''}`)}"><b>${esc(v.subShort)}</b><span>${esc(cN)}</span>${rm ? `<span class="rm">${esc(rm)}</span>` : ''}<small>${esc(x.time)}</small></div>`;
+      }
+      return h;
+    };
+    const head = ticks.map((v, i) => `<span class="${i === 0 ? 'a' : i === ticks.length - 1 ? 'z' : ''}" style="${left ? 'left' : 'top'}:${pc(v)}">${hhmm(v)}</span>`).join('');
+    if (left) return `<div class="tl left"><div class="tl-h"><b>Hari</b><div class="tl-x">${head}</div></div>${days.map((dy, d) => `<div class="tl-r"><b>${esc(dy.name)}</b><div class="tl-l">${lane(d)}</div></div>`).join('')}</div>`;
+    return `<div class="tl top" style="--tl-u:${(len / 30).toFixed(2)}"><div class="tl-c x"><b>Masa</b><div class="tl-x">${head}</div></div>${days.map((dy, d) => `<div class="tl-c"><b>${esc(dy.name)}</b><div class="tl-l">${lane(d)}</div></div>`).join('')}</div>`;
+  }
 
   UI.gridHtml = (kind, id, editable, bad, axis) => {
     const g = UI.gridModel(kind, id), { m, days, rows, lim, at } = g;
     bad = bad || new Set(); axis = axis || UI.dayAxis();
-    if (g.atomMode) editable = false; // seret dalam paparan kelas bila waktu berbeza ikut set
+    if (g.atomMode && !g.tm.bad.length) return timelineHtml(g, kind, id, bad, axis);
+    if (g.atomMode) editable = false; // masa set rosak: jadual atom asal, tanpa seret
+    // petak "tidak boleh" / sekatan bersebelahan dengan nama sama digabung jadi satu (cetakan dan paparan guru)
+    const ord = new Map(rows.map((x, i) => [x.idx, i])), joinOk = kind !== 'class' || !editable;
+    const freeBlk = (d, r) => (r < lim[d] && !at[d][r] && g.open(d, r) && g.blocked ? g.blocked(d, r) : '');
+    const joined = (d, r) => joinOk && !g.perDay && r > 0 && ord.get(r) - ord.get(r - 1) === 1 && !!freeBlk(d, r) && freeBlk(d, r) === freeBlk(d, r - 1);
     const cell = (d, r, vertical) => {
       const c = at[d][r];
       if (c && !c.start) return '';
@@ -113,7 +168,9 @@
       }
       const un = g.blocked && g.blocked(d, r);
       const cls = un ? (kind === 'class' ? ' blk' : ' unav') : '';
-      return `<td class="cell empty${cls}"${editable ? ` data-day="${d}" data-p="${r}"` : ''}${un && kind === 'class' ? ` title="${esc(un)}"` : ''}>${tt}${un ? `<span>${esc(un)}</span>` : ''}</td>`;
+      let n = 1;
+      if (un) { if (joined(d, r)) return ''; while (joined(d, r + n)) n++; }
+      return `<td class="cell empty${cls}"${n > 1 ? ` ${vertical ? 'colspan' : 'rowspan'}="${n}"` : ''}${editable ? ` data-day="${d}" data-p="${r}"` : ''}${un ? ` title="${esc(un)}"` : ''}>${tt}${un ? blkLabel(un, vertical ? n : 2) : ''}</td>`;
     };
     if (axis === 'left') {
       let h = `<table class="grid left${g.atomMode ? ' atoms' : ''}"><thead><tr><th class="tcol">Hari</th>${rows.map((x) => (x.brk ? `<th class="brkh">${esc(x.label)}</th>` : `<th>${esc(x.label)}<small>${esc(x.time)}</small></th>`)).join('')}</tr></thead><tbody>`;
@@ -141,18 +198,24 @@
         return cls.length ? `<h3 class="seth">${esc(st.name)}</h3>${masterTable(type, cls, k)}` : '';
       }).join('');
     }
+    if (type === 'mteacher' && tm.multi) {
+      // guru satu set disusun ikut waktu set itu; hanya guru merentas set guna potongan masa
+      const by = new Map(); s.teachers.forEach((t) => { const u = TT.setsUsed(s, tm, 'teacher', t.id), key = u.length > 1 ? 'mix' : u[0]; if (!by.has(key)) by.set(key, []); by.get(key).push(t); });
+      return tm.sets.map((st, k) => (by.has(k) ? `<h3 class="seth">${esc(st.name)}</h3>${masterTable(type, by.get(k), k)}` : '')).join('')
+        + (by.has('mix') ? `<h3 class="seth">Guru yang mengajar lebih daripada satu set waktu (ikut masa)</h3>${masterTable(type, by.get('mix'), 0, true)}` : '');
+    }
     return masterTable(type, type === 'mclass' ? s.classes : s.teachers, 0);
   };
-  function masterTable(type, list, k) {
+  function masterTable(type, list, k, atomMode) {
     const s = S(), m = TT.maps(s), tm = TT.timeModel(s), days = TT.days(s);
-    const byClass = type === 'mclass', atomMode = !byClass && tm.multi;
+    const byClass = type === 'mclass';
     const lim = atomMode ? tm.aLim : tm.sets[k].limit;
     const labels = atomMode ? tm.atoms.map((a) => a.start) : tm.sets[k].slots.map((x) => x.label);
     const map = new Map();
     for (const pl of s.placements) {
       const l = m.lesson.get(pl.lessonId); if (!l) continue;
       const [r0, r1] = atomMode ? TT.atomRange(tm, TT.lessonSetIdx(s, l, m.cls), pl.start, pl.len, pl.day) : [pl.start, pl.start + pl.len];
-      for (const id of byClass ? l.classIds : l.teacherIds) for (let r = r0; r < r1; r++) map.set(`${id}|${pl.day}|${r}`, l);
+      for (const id of byClass ? l.classIds : l.teacherIds) for (let r = r0; r < r1; r++) map.set(`${id}|${pl.day}|${r}`, atomMode ? { l, first: r === r0, n: r1 - r0 } : { l, first: true, n: 1 });
     }
     let h = '<table class="grid master"><thead><tr><th rowspan="2" class="tcol">' + (byClass ? 'Kelas' : 'Guru') + '</th>';
     days.forEach((d, i) => { if (lim[i]) h += `<th colspan="${lim[i]}" class="dayh">${d.short}</th>`; });
@@ -163,19 +226,29 @@
       h += `<tr><th class="tcol">${esc(byClass ? e.name : e.short)}</th>`;
       days.forEach((_, d) => {
         for (let p = 0; p < lim[d]; p++) {
-          const l = map.get(`${e.id}|${d}|${p}`), f = p === 0 ? ' first' : '';
+          const it = map.get(`${e.id}|${d}|${p}`), f = p === 0 ? ' first' : '';
+          if (it && !it.first && map.get(`${e.id}|${d}|${p - 1}`) && map.get(`${e.id}|${d}|${p - 1}`).l === it.l) continue;
+          const l = it && it.l;
           if (!l) {
             const bn = byClass && !atomMode ? UI.schoolBlockName(s, tm, k, d, p) : '';
             h += bn ? `<td class="cell empty blk${f}" title="${esc(bn)}"><span>${esc(bn)}</span></td>` : `<td class="cell empty${f}"></td>`; continue;
           }
           const lv = TT.lessonView(s, l, m, byClass ? 'class' : 'teacher', byClass ? '' : e.id), sub = lv.sub || {};
           const other = byClass ? lv.teachers : l.classIds.map((i) => (m.cls.get(i) || {}).name).join(',');
-          h += `<td class="cell filled${f}" style="${tint(sub.color)}"${lv.grouped ? ` title="${esc(lv.subName + ': ' + lv.teachers)}"` : ''}><div class="sub">${esc(lv.subShort)}</div><div class="meta">${esc(other)}</div></td>`;
+          h += `<td class="cell filled${f}"${it.n > 1 ? ` colspan="${it.n}"` : ''} style="${tint(sub.color)}"${lv.grouped ? ` title="${esc(lv.subName + ': ' + lv.teachers)}"` : ''}><div class="sub">${esc(lv.subShort)}</div><div class="meta">${esc(other)}</div></td>`;
         }
       });
       h += '</tr>';
     }
     return h + '</tbody></table>';
+  }
+
+  // ringkasan had berturut-turut selepas jana: kira daripada jadual semasa, supaya betul selepas diseret
+  function runNote(s, g) {
+    const max = g.metrics.maxRun, m = TT.maps(s), days = TT.days(s), list = TT.longRuns(s, max);
+    if (!list.length) return ` Had ${max} waktu berturut-turut dipatuhi untuk semua guru.`;
+    const names = list.slice(0, 6).map((r) => `${esc((m.teacher.get(r.teacherId) || {}).name)} (${days[r.day].short}, ${r.n} waktu)`).join(', ');
+    return ` Melebihi had ${max} waktu berturut-turut: ${names}${list.length > 6 ? ` dan ${list.length - 6} lagi di Laporan` : ''}.`;
   }
 
   // ---------------- halaman Jadual (pentadbir) ----------------
@@ -196,7 +269,7 @@
       const l = m.lesson.get(u.lessonId);
       return v.type === 'class' ? l.classIds.includes(v.id) : v.type === 'teacher' ? l.teacherIds.includes(v.id) : l.roomId === v.id;
     });
-    const bannerBody = g ? `<b>Jana terakhir:</b> ${g.placements.length}/${g.placements.length + g.unplaced.length} waktu diletak. Waktu kosong guru ${g.metrics.teacherGaps}, waktu kosong kelas ${g.metrics.classGaps}, pelajaran berulang pada hari sama ${g.metrics.repeats}.
+    const bannerBody = g ? `<b>Jana terakhir:</b> ${g.placements.length}/${g.placements.length + g.unplaced.length} waktu diletak. Waktu kosong guru ${g.metrics.teacherGaps}, waktu kosong kelas ${g.metrics.classGaps}, pelajaran berulang pada hari sama ${g.metrics.repeats}.${g.metrics.maxRun ? runNote(s, g) : ''}
       ${g.unplaced.length ? `<ul class="issues">${g.unplaced.slice(0, 8).map((u) => `<li class="warn">${esc(TT.lessonLabel(s, m.lesson.get(u.lessonId) || { classIds: [] }))}: ${esc(u.reason)}</li>`).join('')}</ul>` : ''}` : '';
     const nav = master ? '' : `<div class="entnav"><button class="iconbtn sm" data-act="viewStep" data-dir="-1" aria-label="Sebelum">${UI.icon('chevLeft')}</button>
       <select data-chg="viewId">${UI.optHtml(list.map((x) => ({ v: x.id, t: x.name })), v.id)}</select><button class="iconbtn sm" data-act="viewStep" data-dir="1" aria-label="Seterusnya">${UI.icon('chevRight')}</button></div>`;
@@ -210,7 +283,7 @@
         <button class="btn" data-act="printView">${UI.icon('printer')} Cetak</button>${master ? '' : `<button class="btn" data-act="xlsxView">${UI.icon('download')} Excel</button>`}
         <button class="btn danger" data-act="clearTT">Kosongkan</button></div></section>
       ${bannerBody ? `<div class="banner">${bannerBody}</div>` : ''}
-      ${TT.multiTime(s) && !master && v.type !== 'class' ? '<div class="banner">Waktu berbeza ikut set: paparan guru dan bilik disusun ikut masa. Untuk seret dan alih waktu, guna paparan Kelas.</div>' : ''}
+      ${!master && v.type !== 'class' && v.id && UI.gridModel(v.type, v.id).atomMode ? `<div class="banner">${v.type === 'room' ? 'Bilik ini digunakan' : 'Guru ini mengajar'} kelas daripada lebih satu set waktu, jadi jadual disusun ikut masa sebenar. Untuk seret dan alih waktu, guna paparan Kelas.</div>` : ''}
       <div class="tt-layout${master ? ' full' : ''}"><section class="card tt-main">${body}</section>
         ${master ? '' : `<aside class="card tt-side" data-drop="unplace"><div class="ch"><h3>Belum diletak (${unHere.length})</h3></div>
           <p class="hint">Seret ke petak kosong. Seret waktu dalam jadual ke petak lain untuk alih atau tukar tempat. Petak hijau = sah.</p>
@@ -245,6 +318,8 @@
     const body = `${errs.length ? `<div class="banner bad"><b>Masalah data yang pasti menghalang jadual lengkap:</b><ul class="issues">${errs.slice(0, 8).map((i) => `<li class="error">${esc(i.msg)}</li>`).join('')}</ul></div>` : ''}
       ${warns.length ? `<ul class="issues">${warns.slice(0, 5).map((i) => `<li class="warn">${esc(i.msg)}</li>`).join('')}</ul>` : ''}
       <label class="fld"><span>Mod</span><select id="gMode"><option value="fresh">Jana baharu (hanya ${locked} waktu dikunci dikekalkan)</option><option value="keep"${s.placements.length && !locked ? ' selected' : ''}>Kekalkan susunan semasa: letak yang belum ada, kemudian optimumkan</option></select></label>
+      <label class="fld"><span>Had waktu mengajar berturut-turut</span><select id="gRun">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}"${TT.maxRun(s) === n ? ' selected' : ''}>${n ? `Maksimum ${n} waktu${n === 1 ? ' (sentiasa berselang)' : ''}` : 'Tiada had khusus'}</option>`).join('')}</select>
+      <span class="hint">Rehat atau satu waktu kosong memutuskan urutan. Had lebih ketat = lebih banyak waktu kosong guru. Jika tidak cukup ruang, pelajaran tetap diletak dan sistem senaraikan guru yang melebihi had.</span></label>
       <label class="fld"><span>Usaha pengoptimuman</span><select id="gEffort"><option value="2000">Cepat (2 saat)</option><option value="6000" selected>Biasa (6 saat)</option><option value="20000">Teliti (20 saat)</option></select>
       <span class="hint">Lebih lama = kurang waktu kosong guru dan sebaran subjek lebih baik. Penjanaan berjalan di latar belakang, skrin tidak beku.</span></label>`;
     UI.modalOpen('Jana jadual', body, '<button class="btn" data-act="modalClose">Batal</button><button class="btn primary" data-act="genStart">Mula</button>');
@@ -252,6 +327,7 @@
 
   actions.genStart = () => {
     const keep = document.getElementById('gMode').value === 'keep', ms = +document.getElementById('gEffort').value;
+    S().settings.jana = Object.assign(TT.defaultJana(), S().settings.jana, { maxRun: +document.getElementById('gRun').value }); UI.save();
     UI.modalOpen('Menjana jadual', '<div class="prog"><div id="gbar"></div></div><p id="gtxt" class="hint">Memulakan...</p>', '<button class="btn" data-act="genCancel">Batal</button>');
     const job = TT.runSolver(S(), { keep, improveMs: ms }, (pr, frac) => {
       const bar = document.getElementById('gbar'), txt = document.getElementById('gtxt');
@@ -385,7 +461,11 @@
     const title = `Jadual Waktu ${NAME[kind]}: ${ent.name || ''} · ${S().school.name}`;
     const out = [[title]], merges = [], col = TT.xlsxColName;
     // masa ikut hari: jam hari itu ditulis di baris pertama setiap petak
-    const text = (d, r) => { const c = at[d][r]; if (r >= lim[d]) return ''; const tt = g.perDay ? g.dayTime(d, r) + '\n' : ''; if (!c && !g.open(d, r)) return g.perDay ? 'tiada kelas' : ''; if (c) return c.start ? tt + cellText(kind, m.lesson.get(c.pl.lessonId), m, ent.id) : null; const un = g.blocked && g.blocked(d, r); return tt + (un ? `(${un})` : ''); };
+    const text = (d, r) => {
+      const c = at[d][r]; if (r >= lim[d]) return '';
+      const tt = g.perDay ? g.dayTime(d, r) + '\n' : g.atomMode && c && c.start ? `${g.tm.atoms[r].start}-${g.tm.atoms[r + c.span - 1].end}\n` : '';
+      if (!c && !g.open(d, r)) return g.perDay ? 'tiada kelas' : ''; if (c) return c.start ? tt + cellText(kind, m.lesson.get(c.pl.lessonId), m, ent.id) : null; const un = g.blocked && g.blocked(d, r); return tt + (un ? `(${un})` : '');
+    };
     if (axis === 'left') {
       out.push(['Hari'].concat(rows.map((x) => (x.brk ? x.label : `${x.label}\n${x.time}`))));
       days.forEach((dy, d) => {

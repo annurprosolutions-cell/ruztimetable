@@ -18,7 +18,7 @@
     };
   }
 
-  const W = { tGap: 4, tRun: 3, tBal: 0.15, cGap: 12, cLate: 8, spread: 6, heavy: 2 };
+  const W = { tGap: 4, tRun: 3, tBal: 0.15, cGap: 12, cLate: 8, spread: 6, heavy: 2, tStreak: 40 };
 
   /**
    * Penjana jadual. Fasa 1 meletakkan semua unit (letak, jika bertembung tolak keluar
@@ -42,6 +42,9 @@
       this.P = Math.max(1, ...this.sets.map((x) => x.P));
       this.span = tm.span; this.aLim = tm.aLim; this.aw = tm.aw; this.abrk = tm.abrk;
       this.awPre = [0]; for (let a = 0; a < this.A; a++) this.awPre.push(this.awPre[a] + (this.aw[a] || 0));
+      // had waktu mengajar berturut-turut: penalti berat, bukan larangan, supaya ia tidak menyebabkan pelajaran gagal diletak
+      this.maxRun = TT.maxRun ? TT.maxRun(state) : 0;
+      this.aS = tm.atoms.map((x) => TT.toMin(x.start)); this.aE = tm.atoms.map((x) => TT.toMin(x.end));
       const D = this.D, P = this.P, A = this.A;
 
       this.tIdx = new Map(state.teachers.map((t, i) => [t.id, i]));
@@ -217,16 +220,32 @@
     _teacherDay(t, d) {
       const base = (t * this.D + d) * this.A, lim = this.aLim[d], aw = this.aw, abrk = this.abrk;
       let first = -1, last = -1, cnt = 0, run = 0, over = 0;
+      if (this.maxRun) over = this._overRun(base, lim) * W.tStreak / W.tRun;
       for (let a = 0; a < lim; a++) {
         if (this.tOcc[base + a] >= 0) {
           if (first < 0) first = a;
           last = a; cnt += aw[a];
           run = abrk[a] ? aw[a] : run + aw[a];
-          if (run > 4) over += aw[a];
+          if (!this.maxRun && run > 4) over += aw[a];
         } else run = 0;
       }
       if (first < 0) return 0;
       return (this.awPre[last + 1] - this.awPre[first] - cnt) * W.tGap + over * W.tRun + cnt * cnt * W.tBal;
+    }
+
+    // jumlah waktu yang melebihi had berturut-turut pada satu hari guru (peraturan sama seperti TT.longRuns)
+    _overRun(base, lim) {
+      const multi = this.tm.multi, abrk = this.abrk;
+      let prev = -1, last = -1, n = 0, big = 0, over = 0;
+      for (let a = 0; a < lim; a++) {
+        const v = this.tOcc[base + a]; if (v < 0) continue;
+        if (last >= 0 && (multi ? this.aS[a] - this.aE[last] >= TT.RUN_GAP : a - last > 1 || abrk[a])) {
+          over += Math.max(0, n - Math.max(this.maxRun, big)); n = 0; big = 0; prev = -1;
+        }
+        if (v !== prev) { const u = this.units[v]; if (!u.act) { n += u.len; if (u.len > big) big = u.len; } prev = v; }
+        last = a;
+      }
+      return over + Math.max(0, n - Math.max(this.maxRun, big));
     }
 
     _classDay(c, d) {
@@ -402,7 +421,9 @@
         if (f >= 0) cGaps += l - f + 1 - c;
       }
       for (let l = 0; l < this.nL; l++) for (let d = 0; d < this.D; d++) if (this.lUnits[l * this.D + d] > 1) repeats += this.lUnits[l * this.D + d] - 1;
-      return { teacherGaps: Math.round(tGaps), classGaps: cGaps, repeats, cost: Math.round(this.totalCost()) };
+      let longRuns = 0;
+      if (this.maxRun) for (let t = 0; t < this.nT; t++) for (let d = 0; d < this.D; d++) if (this._overRun((t * this.D + d) * this.A, this.aLim[d])) longRuns++;
+      return { maxRun: this.maxRun, longRuns, teacherGaps: Math.round(tGaps), classGaps: cGaps, repeats, cost: Math.round(this.totalCost()) };
     }
 
     // sebab ringkas kenapa satu unit tak dapat diletak

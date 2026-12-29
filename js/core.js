@@ -49,6 +49,10 @@
     wFair: 8, wTotal: 0.5, wToday: 12, wLoad: 0.5
   });
 
+  // tetapan penjana: maxRun = had waktu mengajar berturut-turut seorang guru (0 = tiada had)
+  TT.defaultJana = () => ({ maxRun: 0 });
+  TT.maxRun = (s) => { const n = Math.floor(+((s.settings && s.settings.jana) || {}).maxRun); return n > 0 && n <= 12 ? n : 0; };
+
   TT.newState = () => ({
     version: 1,
     // multiTime: kelas boleh guna set waktu berlainan (cth Tahap 1 dan Tahap 2 sekolah rendah)
@@ -61,7 +65,7 @@
     archives: [], // sejarah yang telah diarkib: { title, url, before, count, at }
     subjects: [], teachers: [], classes: [], rooms: [], lessons: [],
     placements: [], absences: [], reliefs: [],
-    settings: { relief: TT.defaultRelief() }
+    settings: { relief: TT.defaultRelief(), jana: TT.defaultJana() }
   });
 
   // isi medan yang tiada supaya fail JSON lama / import separuh siap tidak merosakkan app
@@ -71,6 +75,7 @@
     s.school = Object.assign(base.school, s.school);
     s.settings = s.settings || {};
     s.settings.relief = Object.assign(TT.defaultRelief(), s.settings.relief);
+    s.settings.jana = Object.assign(TT.defaultJana(), s.settings.jana);
     s.teachers.forEach((t) => {
       t.subjectIds = t.subjectIds || []; t.unavailable = t.unavailable || {};
       if (t.maxPerDay == null) t.maxPerDay = 7;
@@ -198,6 +203,12 @@
       atoms: atoms.map((x) => ({ start: fmt(x.s), end: fmt(x.e) }))
     };
   };
+  // set waktu yang benar-benar digunakan oleh seorang guru atau sebuah bilik (daripada kelas pelajarannya)
+  TT.setsUsed = (s, tm, kind, id) => {
+    const out = new Set(), cls = tm.multi ? new Map(s.classes.map((c) => [c.id, c])) : null;
+    if (tm.multi) for (const l of s.lessons) if (kind === 'room' ? l.roomId === id : l.teacherIds.includes(id)) out.add(TT.lessonSetIdx(s, l, cls));
+    return out.size ? [...out].sort((a, b) => a - b) : [0];
+  };
   // semua waktu [start, start+len) wujud pada hari d dalam set k
   TT.slotsOpen = (tm, k, d, start, len) => {
     const o = ((tm.sets[k] || tm.sets[0]).open || [])[d];
@@ -232,6 +243,36 @@
       const [a0, a1] = tm.span[0][d][p];
       for (let a = a0; a < a1; a++) out.add(d * tm.A + a);
     }
+    return out;
+  };
+
+  // Adakah urutan mengajar terputus antara atom a (terakhir diajar) dan atom b (berikutnya)?
+  // Satu set: terputus oleh waktu kosong atau rehat. Beberapa set: jurang 10 minit atau lebih; jurang kecil
+  // kerana masa set tidak sejajar (contoh 10:15 dan 10:20) masih dikira bersambung.
+  TT.RUN_GAP = 10;
+  TT.runBroken = (tm, a, b) => (tm.multi ? toMin(tm.atoms[b].start) - toMin(tm.atoms[a].end) >= TT.RUN_GAP : b - a > 1 || !!tm.abrk[b]);
+  // Urutan mengajar yang melebihi had: [{ teacherId, day, n, start, end }]. Aktiviti kelas (PKM) tidak memutuskan
+  // urutan dan tidak dikira. Satu pelajaran berganda sahaja tidak pernah dianggap melebihi had.
+  TT.longRuns = (s, max, tm) => {
+    max = max == null ? TT.maxRun(s) : max; if (!max) return [];
+    tm = tm || TT.timeModel(s);
+    const m = TT.maps(s), by = new Map(), out = [];
+    for (const p of s.placements) {
+      const l = m.lesson.get(p.lessonId); if (!l) continue;
+      const [a0, a1] = TT.atomRange(tm, TT.lessonSetIdx(s, l, m.cls), p.start, p.len, p.day);
+      for (const t of l.teacherIds) { const k = `${t}|${p.day}`; if (!by.has(k)) by.set(k, []); by.get(k).push({ a0, a1, n: TT.isAct(l) ? 0 : p.len }); }
+    }
+    by.forEach((list, key) => {
+      const [teacherId, d] = key.split('|');
+      list.sort((x, y) => x.a0 - y.a0);
+      let run = null;
+      const flush = () => { if (run && run.n > Math.max(max, run.big)) out.push({ teacherId, day: +d, n: run.n, start: tm.atoms[run.a0].start, end: tm.atoms[run.last].end }); };
+      for (const x of list) {
+        if (!run || TT.runBroken(tm, run.last, x.a0)) { flush(); run = { a0: x.a0, last: x.a1 - 1, n: 0, big: 0 }; }
+        run.n += x.n; run.big = Math.max(run.big, x.n); run.last = Math.max(run.last, x.a1 - 1);
+      }
+      flush();
+    });
     return out;
   };
 
@@ -479,9 +520,27 @@
       const [tid, d] = key.split('|'); const t = m.teacher.get(tid);
       if (t && t.maxPerDay && n > t.maxPerDay) issues.push({ sev: 'warn', msg: `${t.name} mengajar ${n} waktu pada ${days[d].name} (had ${t.maxPerDay})` });
     });
+    const maxRun = TT.maxRun(s);
+    TT.longRuns(s, maxRun, tm).forEach((r) => issues.push({ sev: 'warn', msg: `${(m.teacher.get(r.teacherId) || {}).name} mengajar ${r.n} waktu berturut-turut pada ${days[r.day].name}, ${r.start}-${r.end} (had ${maxRun})` }));
     const un = TT.unplaced(s).length;
     if (un) issues.push({ sev: 'warn', msg: `${un} waktu pelajaran belum diletakkan dalam jadual` });
     return { issues, bad };
+  };
+
+  // masa dua set yang berbeza 1-4 minit sahaja (contoh 07:15 dan 07:16) hampir pasti tersilap taip
+  TT.nearTimes = (tm) => {
+    if (!tm.multi) return [];
+    const at = new Map();
+    tm.sets.forEach((st) => st.daySlots.forEach((list) => list.forEach((sl) => [sl.start, sl.end].forEach((h) => {
+      const v = toMin(h); if (!Number.isFinite(v)) return;
+      if (!at.has(v)) at.set(v, { h, sets: new Set() }); at.get(v).sets.add(st.name);
+    }))));
+    const v = [...at.keys()].sort((a, b) => a - b), out = [];
+    for (let i = 0; i + 1 < v.length; i++) if (v[i + 1] - v[i] < 5) {
+      const a = at.get(v[i]), b = at.get(v[i + 1]);
+      out.push(`Semak masa: ${a.h} (${[...a.sets].join(', ')}) dan ${b.h} (${[...b.sets].join(', ')}) berbeza ${v[i + 1] - v[i]} minit sahaja. Mungkin tersilap taip di Tetapan > Waktu.`);
+    }
+    return out;
   };
 
   // semakan awal sebelum jana: cari masalah data yang pasti menyebabkan jadual gagal
@@ -490,6 +549,7 @@
     const totals = tm.sets.map((st) => st.open.reduce((a, o) => a + o.filter(Boolean).length, 0));
     const tLoad = TT.teacherLoad(s, true), wLoad = TT.teacherLoad(s), cLoad = new Map(), rLoad = new Map();
     tm.bad.forEach((msg) => out.push({ sev: 'error', msg: `Set waktu ${msg}` }));
+    TT.nearTimes(tm).forEach((x) => out.push({ sev: 'warn', msg: x }));
     for (const l of s.lessons) {
       const lab = TT.lessonLabel(s, l);
       if (!l.classIds.length) out.push({ sev: 'error', msg: `Pelajaran "${lab}" tiada kelas` });
