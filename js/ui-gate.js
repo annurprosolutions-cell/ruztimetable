@@ -73,31 +73,55 @@
   const nextAdmin = () => (S().auth && S().auth.admin ? 'pw' : 'wizard');
   actions.gateLocal = () => { G.local = true; G.err = ''; G.step = nextAdmin(); draw(); };
 
-  actions.gateGoogle = async () => {
-    const s = sy();
+  const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  // akaun yang memiliki data pada peranti ini (direkod selepas log masuk berjaya)
+  const owner = () => UI.prefs.account || sy().auth.lastEmail() || '';
+  // Guna akaun Google lain, contoh akaun sekolah yang didaftarkan oleh guru lain. Token lama masih sah pun, pemilih akaun tetap dibuka.
+  actions.gateSwitch = () => {
+    const sh = UI.prefs.sheet, go = () => actions.gateGoogle(null, null, true);
+    if (sh && sh.dirty) UI.confirm(`Ada perubahan pada peranti ini yang belum disimpan ke Google Sheet ${owner() ? `akaun ${owner()}` : 'akaun semasa'}. Jika tukar akaun sekarang, perubahan itu boleh hilang. Teruskan?`, go, 'Tukar akaun');
+    else go();
+  };
+  actions.gateGoogle = async (el, ev, pick) => {
+    const s = sy(), prev = owner();
     try {
       busy('Menunggu log masuk Google...');
-      if (!s.signedIn()) await s.auth.signIn(s.auth.lastEmail() ? '' : 'consent');
+      if (pick === true || !s.signedIn()) await s.auth.signIn(pick === true || !s.auth.lastEmail() ? 'select_account' : '');
       s.email = await s.auth.email();
+      if (!s.email) throw new Error('E-mel akaun Google tidak dapat dibaca. Semak internet dan cuba lagi.');
+      G.local = false; G.forgot = false; G.unlicensed = false; G.wz = null; G.note = ''; G.step = 'google';
       busy('Menyemak lesen...');
       await s.checkLicense();
       if (!s.license.allowed) { G.busy = ''; G.err = s.license.message; G.unlicensed = true; s.setStatus('unlicensed', s.license.message); draw(); return; }
       G.unlicensed = false;
       busy('Mencari Google Sheet sekolah...');
-      await findSheet();
+      const changed = !!prev && !same(prev, s.email);
+      if (changed) detach();
+      await findSheet(changed);
+      UI.prefs.account = s.email; UI.savePrefs();
       G.busy = ''; G.local = false; G.step = nextAdmin(); draw();
     } catch (e) { fail(e); }
   };
 
-  async function adopt(id) {
+  // akaun bertukar: lepaskan Sheet akaun lama supaya data dua sekolah tidak bercampur. Data setempat kekal
+  // (disalin ke -sebelum bila Sheet akaun baharu dimuat), tetapi tidak lagi menunjuk ke Sheet guru akaun lama.
+  function detach() {
+    const s = sy();
+    clearTimeout(s.timer); s.quiet = true;
+    UI.prefs.sheet = null; UI.savePrefs(); s.setStatus('off');
+    const st = S();
+    if (st.school.guruSheet || st.school.guruSlug) { st.school.guruSheet = ''; st.school.guruSlug = ''; UI.save(); }
+    s.quiet = false;
+  }
+  async function adopt(id, changed) {
     const s = sy(), r = await s.store.load(id);
     if (!empty(S()) && !UI.prefs.sheet) { try { localStorage.setItem(UI.KEY + '-sebelum', JSON.stringify(S())); } catch (e) { /* abaikan */ } }
-    s.quiet = true; UI.readOnly = false; UI.state = UI.carry(r.state); UI.save(); s.quiet = false;
+    s.quiet = true; UI.readOnly = false; UI.state = changed ? r.state : UI.carry(r.state); UI.save(); s.quiet = false;
     const prev = UI.prefs.sheet || {};
     UI.prefs.sheet = { id, url: r.url, title: r.title, syncedAt: r.meta.dikemaskini || '', auto: prev.auto !== false, dirty: false, guruShared: prev.id === id ? prev.guruShared : !!r.state.school.guruSheet };
     UI.savePrefs(); s.setStatus('saved', 'Dimuat dari Google Sheets');
   }
-  async function findSheet() {
+  async function findSheet(changed) {
     const s = sy(), sh = UI.prefs.sheet;
     let meta = null;
     if (sh) {
@@ -120,7 +144,7 @@
     if (c && c.data.published && c.data.published.master) ids.push(c.data.published.master);
     try { (await s.store.findMaster()).forEach((f) => { if (!ids.includes(f.id)) ids.push(f.id); }); } catch (e) { G.note = 'Carian automatik tidak tersedia (Google Drive API belum diaktifkan). Sheet sedia ada boleh disambung kemudian di Tetapan > Storan.'; }
     for (const id of ids) {
-      try { await adopt(id); return; } catch (e) { if (![403, 404, 422].includes(e.status)) throw e; }
+      try { await adopt(id, changed); return; } catch (e) { if (![403, 404, 422].includes(e.status)) throw e; }
     }
   }
 
@@ -268,6 +292,8 @@
       const el = document.getElementById('gStats'); if (el) el.textContent = statsTxt;
     });
   }
+  const switchBtn = (cls) => `<button class="${cls}" data-act="gateSwitch"${G.busy ? ' disabled' : ''}>${UI.icon('users')} Guna akaun Google lain</button>`;
+  const canSwitch = () => google() && !!sy().auth.lastEmail();
   function stepRole() {
     loadStats();
     return `<h1>Log masuk</h1><p class="gsub">Pilih peranan anda.</p>
@@ -281,6 +307,7 @@
     return `${back()}<h1>Pentadbir</h1><p class="gsub">Log masuk dengan akaun Google sekolah. Data disimpan dalam Google Sheet milik akaun ini, bukan pada pembekal.</p>
       <button class="btn primary big wide" data-act="gateGoogle"${G.busy ? ' disabled' : ''}>${GLOGO} ${s.signedIn() && last ? 'Teruskan sebagai ' + esc(last) : 'Log masuk dengan Google'}</button>
       ${last && !s.signedIn() ? `<small class="center">Akaun terakhir: ${esc(last)}</small>` : ''}${msg()}${lic}
+      ${last ? switchBtn('btn wide') : ''}
       <button class="lnk center" data-act="gateLocal">Guna tanpa Google (data dalam pelayar ini sahaja)</button>`;
   }
   function stepPw() {
@@ -291,14 +318,16 @@
     return `${back()}<h1>Kata laluan pentadbir</h1>${who}
       <label class="fld"><span>Kata laluan</span><input type="password" id="gPw" autocomplete="current-password" autofocus></label>
       <button class="btn primary big wide" data-act="gatePw"${G.busy ? ' disabled' : ''}>Masuk</button>${msg()}
-      <button class="lnk center" data-act="gateForgot">Lupa kata laluan?</button>${forgot}`;
+      <button class="lnk center" data-act="gateForgot">Lupa kata laluan?</button>${canSwitch() ? switchBtn('lnk center') : ''}${forgot}`;
   }
   function stepWizard() {
     const w = wizard(), st = w.steps[w.i], n = w.steps.length;
     const dots = n > 1 ? `<div class="wsteps">${w.steps.map((x, i) => `<i class="${i < w.i ? 'done' : i === w.i ? 'on' : ''}"></i>`).join('')}<span>Langkah ${w.i + 1} daripada ${n}</span></div>` : '';
     let body = '';
     if (st === 'sekolah') {
-      body = `<h1>Tetapan awal</h1><p class="gsub">Maklumat asas sekolah. Semua boleh diubah kemudian di Tetapan.</p>
+      // tiada Sheet dijumpai: guru yang patutnya guna akaun sekolah selalu tersangkut di sini dengan akaun sendiri
+      const acc = canSwitch() ? `<div class="banner">${!G.local && sy().signedIn() ? `Tiada jadual dijumpai untuk <b>${esc(sy().email)}</b>. ` : ''}Sekolah anda sudah mendaftar dengan akaun lain? Jangan buat tetapan baharu, tukar kepada akaun itu.<div class="row">${switchBtn('btn sm')}</div></div>` : '';
+      body = `<h1>Tetapan awal</h1><p class="gsub">Maklumat asas sekolah. Semua boleh diubah kemudian di Tetapan.</p>${acc}
         <label class="fld"><span>Nama sekolah</span><input id="wName" value="${esc(w.name)}" placeholder="Contoh: SMK Taman Melati" autofocus></label>
         <label class="fld"><span>Minggu persekolahan</span><select id="wWeek">${UI.optHtml([{ v: 'mon-fri', t: 'Isnin hingga Jumaat' }, { v: 'sun-thu', t: 'Ahad hingga Khamis (Johor, Kedah, Kelantan, Terengganu)' }], w.week)}</select></label>
         <div class="fld"><span>Warna sekolah</span><div class="swatches">${TT.BRAND_PRESETS.map((c) => `<button class="swatch${w.color === c ? ' on' : ''}" style="background:${c}" data-act="gateColor" data-c="${c}" aria-label="Warna ${c}"></button>`).join('')}</div></div>

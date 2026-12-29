@@ -305,7 +305,7 @@
     }
     if (!sync.licensed()) {
       return `<section class="card">${head}<p>Log masuk sebagai <b>${esc(sync.email || 'akaun Google')}</b>.</p>${licLine}
-        <div class="row"><button class="btn primary" data-act="syncSignIn">${UI.icon('refresh')} Semak lesen semula</button><button class="btn" data-act="syncSignOut">Log keluar</button></div></section>`;
+        <div class="row"><button class="btn primary" data-act="syncSignIn">${UI.icon('refresh')} Semak lesen semula</button><button class="btn" data-act="adminLogin">Tukar akaun Google</button><button class="btn" data-act="syncSignOut">Log keluar</button></div></section>`;
     }
     if (!sh) {
       return `<section class="card">${head}<p>Log masuk sebagai <b>${esc(sync.email || 'akaun Google')}</b>.</p>${licLine}
@@ -313,7 +313,7 @@
     }
     return `<section class="card">${head}<p>Disambung ke <a href="${esc(sh.url)}" target="_blank" rel="noopener">${esc(sh.title || 'Google Sheet')} ${UI.icon('external')}</a> sebagai <b>${esc(sync.email || 'akaun Google')}</b>.</p>${status}
       <label class="fld chk"><input type="checkbox" data-chg="syncAuto"${sh.auto !== false ? ' checked' : ''}><span>Simpan automatik setiap kali data berubah</span></label>
-      <div class="row">${sync.status === 'conflict' ? '<button class="btn danger-fill" data-act="syncConflict">Selesaikan konflik</button>' : ''}<button class="btn primary" data-act="syncPush">${UI.icon('upload')} Simpan sekarang</button><button class="btn" data-act="syncPull">${UI.icon('download')} Muat dari Sheet</button><button class="btn" data-act="syncUnlink">Putuskan</button><button class="btn" data-act="syncSignOut">Log keluar</button></div></section>${UI.guruCard()}`;
+      <div class="row">${sync.status === 'conflict' ? '<button class="btn danger-fill" data-act="syncConflict">Selesaikan konflik</button>' : ''}<button class="btn primary" data-act="syncPush">${UI.icon('upload')} Simpan sekarang</button><button class="btn" data-act="syncPull">${UI.icon('download')} Muat dari Sheet</button><button class="btn" data-act="syncUnlink">Putuskan</button><button class="btn" data-act="adminLogin">Tukar akaun Google</button><button class="btn" data-act="syncSignOut">Log keluar</button></div></section>${UI.guruCard()}`;
   };
 
   // ---------- kad pautan guru ----------

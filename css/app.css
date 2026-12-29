@@ -590,3 +590,5 @@ table.grid:not(.master) .cell .sub, table.grid:not(.master) .cell .meta, table.g
   .tl.left { min-width: 0; } .tl.left .tl-l { height: 84px; }
   .tl.top .tl-x, .tl.top .tl-l { height: min(calc(var(--tl-u) * 50px), 500px); }
 }
+.gate .btn.wide[data-act="gateSwitch"] { justify-content: center; margin-top: 8px; }
+.gate .banner { margin-bottom: 14px; }

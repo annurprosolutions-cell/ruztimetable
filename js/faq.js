@@ -6,6 +6,15 @@
 
   TT.faq = [
  {
+  "id": "tukar-akaun",
+  "topic": "Akaun dan data",
+  "q": "Saya terus masuk dengan e-mel sendiri. Macam mana nak masuk guna akaun Google sekolah?",
+  "a": "Di skrin log masuk pilih Pentadbir jadual, kemudian tekan \"Guna akaun Google lain\". Pilih akaun sekolah yang didaftarkan, atau \"Use another account\" jika tiada dalam senarai. Anda perlukan kata laluan Google akaun itu dan kata laluan pentadbir. Jika hanya mahu melihat jadual dan relief, tidak perlu akaun sekolah: buka pautan guru yang dikongsi oleh pentadbir.",
+  "tags": "tukar akaun google lain email sendiri emel sekolah salah akaun masuk terus switch account pentadbir kedua",
+  "link": "#login",
+  "guru": true
+ },
+ {
   "id": "data-simpan",
   "topic": "Akaun dan data",
   "q": "Data saya disimpan di mana?",

@@ -272,11 +272,14 @@
     });
     this.has = () => !!token && Date.now() < exp - 60000;
     this.lastEmail = () => mail;
+    // prompt 'select_account': Google papar senarai akaun (termasuk "Guna akaun lain"), tanpa hint akaun lama.
+    // Jika dibatalkan, token dan akaun lama kekal.
     this.signIn = async (prompt) => {
       await load();
+      const pick = prompt === 'select_account';
       token = await new Promise((res, rej) => {
         const client = root.google.accounts.oauth2.initTokenClient({
-          client_id: clientId, scope, hint: mail || undefined,
+          client_id: clientId, scope, hint: pick ? undefined : mail || undefined,
           callback: (r) => {
             if (r && r.access_token) { exp = Date.now() + (r.expires_in || 3600) * 1000; res(r.access_token); }
             else rej(new Error((r && (r.error_description || r.error)) || 'Log masuk gagal'));
@@ -285,6 +288,7 @@
         });
         client.requestAccessToken({ prompt: prompt == null ? '' : prompt });
       });
+      if (pick) mail = ''; // akaun mungkin berbeza: jangan papar e-mel lama jika bacaan e-mel gagal
       persist();
       return token;
     };
