@@ -208,8 +208,8 @@ Ujian beban (`npm run bench`, data sintetik sekolah menengah dengan PI/PM serent
 - **Manual pengguna** (untuk sekolah): `panduan/index.html`, diterbitkan di `annurtimetable.com/panduan/`, dengan PDF `panduan/Panduan-Annur-Time-Table.pdf`. Dipautkan dari halaman Bantuan dan laman utama.
 - **Gambar skrin dan video panduan** dijana daripada app sebenar dengan Google, Sheets dan Worker lesen tiruan (tiada data sebenar):
   ```bash
-  node tools/manual/record.js --shots            # 47 gambar skrin ke tools/manual/out/shots
-  node tools/manual/record.js --videos V06,V09   # video tertentu (13 babak dalam tools/manual/scenes.js)
+  node tools/manual/record.js --shots            # semua gambar skrin ke tools/manual/out/shots
+  node tools/manual/record.js --videos V06,V09   # video tertentu (19 babak dalam tools/manual/scenes.js)
   node tools/manual/build.js panduan/index.html panduan/Panduan-Annur-Time-Table.pdf
   ```
   Salin gambar baharu ke `panduan/img/` sebelum bina PDF. Video (mp4) tidak disimpan dalam repo; muat naik ke YouTube atau hos lain.

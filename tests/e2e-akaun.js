@@ -53,7 +53,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
       await pg.route('https://sheets.googleapis.com/**', pre(async (r) => { const q = r.request(), x = await drive[who(r)].fetch(q.url(), { method: q.method(), headers: q.headers(), body: q.postData() || undefined }); return json(r, await x.json(), x.status); }));
       await pg.route('https://www.googleapis.com/drive/v3/**', pre((r) => (r.request().method() === 'POST' ? json(r, {}) : json(r, { files: [...drive[who(r)].db.entries()].filter(([, v]) => v.title.startsWith('Jadual Sekolah')).map(([id, v]) => ({ id, name: v.title })) }))));
       await pg.route('https://www.googleapis.com/oauth2/v3/userinfo', pre((r) => json(r, { email: who(r) })));
-      await pg.route('https://lesen.test/**', pre((r) => { const m = who(r); return json(r, expired && m === SENDIRI ? { ok: false, email: m, reason: 'percubaan_tamat' } : { ok: true, email: m, plan: 'tahunan', expires: '2099-12-31' }); }));
+      await pg.route('https://lesen.test/**', pre((r) => { const m = who(r); return json(r, expired && m === SENDIRI ? { ok: false, email: m, reason: 'percubaan-tamat' } : { ok: true, email: m, plan: 'tahunan', expires: '2099-12-31' }); }));
       await pg.goto(base); await pg.waitForSelector('.gate');
       return { pg, errors, st: () => pg.evaluate(() => ({ school: UI.state.school, auth: UI.state.auth, sheet: UI.prefs.sheet, email: UI.sync.email, teachers: UI.state.teachers.length, account: UI.prefs.account, calls: window.__calls, bak: JSON.parse(localStorage.getItem(UI.KEY + '-sebelum') || 'null') })) };
     };

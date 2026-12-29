@@ -9,7 +9,7 @@
   "id": "tukar-akaun",
   "topic": "Akaun dan data",
   "q": "Saya terus masuk dengan e-mel sendiri. Macam mana nak masuk guna akaun Google sekolah?",
-  "a": "Di skrin log masuk pilih Pentadbir jadual, kemudian tekan \"Guna akaun Google lain\". Pilih akaun sekolah yang didaftarkan, atau \"Use another account\" jika tiada dalam senarai. Anda perlukan kata laluan Google akaun itu dan kata laluan pentadbir. Jika hanya mahu melihat jadual dan relief, tidak perlu akaun sekolah: buka pautan guru yang dikongsi oleh pentadbir.",
+  "a": "Di skrin log masuk pilih Pentadbir jadual, kemudian tekan \"Guna akaun Google lain\". Pilih akaun sekolah yang didaftarkan, atau \"Use another account\" jika tiada dalam senarai. Anda perlukan kata laluan Google akaun itu dan kata laluan pentadbir. Tonton video 19 dalam panduan. Jika hanya mahu melihat jadual dan relief, tidak perlu akaun sekolah: buka pautan guru yang dikongsi oleh pentadbir.",
   "tags": "tukar akaun google lain email sendiri emel sekolah salah akaun masuk terus switch account pentadbir kedua",
   "link": "#login",
   "guru": true
@@ -155,6 +155,15 @@
   "q": "Siapa guru yang masuk PKM, dan boleh tukar?",
   "a": "Secara lalai guru kelas. Untuk tukar, Data > Kelas > Edit, pilih \"Guru bertugas PKM\". Guru bertugas dikira sibuk pada waktu PKM, jadi tidak dijadualkan mengajar kelas lain serentak. PKM tidak dikira dalam beban mengajar mingguan, tetapi dikira untuk had waktu sehari. Bila guru bertugas tidak hadir, Relief harian menunjukkan keperluan PKM untuk kelas itu.",
   "tags": "pkm guru bertugas guru kelas tukar guru pembentukan karakter relief pkm beban",
+  "link": "#tetapan",
+  "guru": false
+ },
+ {
+  "id": "pkm-kunci",
+  "topic": "Tetapan",
+  "q": "Petak PKM atau pembentukan karakter berkunci. Macam mana nak masukkan nama guru?",
+  "a": "Petak itu memang dikunci supaya masanya tidak berubah, jadi guru tidak dipilih pada petak. Pergi ke Data > Kelas > Edit, kemudian pilih \"Guru bertugas\". Jika tidak dipilih, guru kelas digunakan. Buat untuk setiap kelas. Seorang guru bertugas untuk semua hari; guru berlainan ikut hari belum disokong. Jika baris itu dibuat sebagai Rehat, ia tidak boleh ada guru: tukar Jenis baris itu kepada \"Aktiviti kelas (PKM)\" di Tetapan > Waktu & rehat, kemudian jana semula jadual.",
+  "tags": "buka kunci tapak petak pembentukan karakter aktiviti sekolah sebelum rehat key in guru masuk kelas 15 min tak boleh klik edit pkm unlock",
   "link": "#tetapan",
   "guru": false
  },

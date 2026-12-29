@@ -59,6 +59,7 @@ module.exports = [
       await h.click('[data-act="gateGo"][data-s="admin"]');
       await h.shot('login-2-google');
       await h.say('Log masuk dengan akaun Google sekolah. DELIMa atau Gmail, kedua-duanya boleh.');
+      await h.say('Google minta anda pilih akaun. Pilih akaun sekolah, bukan akaun peribadi.');
       await h.click('[data-act="gateGoogle"]', { after: 2000 });
       await pg.waitForSelector('#wName, header.topbar, .gate .err', { timeout: 15000 }).catch(() => {});
       if (await pg.locator('#wName').count()) {
@@ -159,7 +160,7 @@ module.exports = [
       await h.say('Halaman Jadual. Klik "Jana jadual".');
       await h.click('button[data-act="generate"]', { after: 900 });
       await h.shot('jadual-jana-modal');
-      await h.say('Pilih usaha pengoptimuman, kemudian Mula.');
+      await h.say('Pilih had waktu mengajar berturut-turut dan usaha pengoptimuman, kemudian Mula.');
       await h.select('#gEffort', '2000');
       await h.click('button[data-act="genStart"]', { after: 1200 });
       await h.confirmIf();
@@ -570,6 +571,48 @@ module.exports = [
       await h.scroll(380, 900);
       await h.shot('kumpulan-relief', { wait: 1500 });
       await h.say('Bila guru Bahasa Arab tidak hadir, relief hanya untuk kumpulan Bahasa Arab. Kumpulan Bahasa Cina terus belajar.');
+      await h.end('Seterusnya: Guna akaun Google lain');
+    }
+  },
+  {
+    id: 'V19', file: '19-guna-akaun-google-lain', title: 'Guna akaun Google lain', sub: 'Pentadbir kedua masuk dengan akaun sekolah, bukan akaun sendiri', fresh: true,
+    licence: { plan: 'tahunan', school: 'SMK Contoh Jaya', expires: nextYear },
+    // Sheet sekolah dicipta dahulu oleh akaun sekolah (tidak dirakam)
+    async prep(o) { await module.exports.find((x) => x.id === 'V12').prep(o); return o.base; },
+    async run(h) {
+      const { pg } = h, SENDIRI = 'cikgu.sendiri@contoh.my';
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' };
+      const sendiri = (r) => /tok-sendiri/.test((r.request().headers().authorization || '') + (r.request().postData() || ''));
+      const only = (url, body) => pg.route(url, (r) => (sendiri(r) ? r.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'application/json' }, cors), body: JSON.stringify(body) }) : r.fallback()));
+      await only('https://www.googleapis.com/oauth2/v3/userinfo', { email: SENDIRI });
+      await only('https://lesen.test/**', { ok: false, email: SENDIRI, reason: 'percubaan-tamat' });
+      // log masuk biasa = akaun sendiri; pemilih akaun = akaun sekolah
+      await pg.evaluate((mail) => {
+        localStorage.setItem('jadual-sekolah-gauth', JSON.stringify({ token: 'tok-sendiri', exp: Date.now() + 3e6, mail }));
+        window.google.accounts.oauth2.initTokenClient = (cfg) => ({ requestAccessToken: (q) => setTimeout(() => cfg.callback({ access_token: q.prompt === 'select_account' ? 'tok-rec' : 'tok-sendiri', expires_in: 3600 }), 1500) });
+        UI.sync.auth = new TT.GoogleAuth('rakam.apps.googleusercontent.com', TT.SHEET_SCOPE, 'jadual-sekolah-gauth');
+        UI.render();
+      }, SENDIRI);
+      await h.title('Guna akaun Google lain', 'Untuk pentadbir kedua yang sentiasa termasuk dengan akaun sendiri');
+      await h.say('Sekolah didaftar dengan satu akaun Google. Guru lain yang bantu urus jadual perlu masuk dengan akaun yang sama.');
+      await h.click('[data-act="gateGo"][data-s="admin"]');
+      await h.say('Tetapi peranti ini ingat akaun peribadi, dan akaun itu tiada langganan.');
+      await h.click('[data-act="gateGoogle"]', { after: 1200 });
+      await pg.waitForSelector('.gate .err', { timeout: 8000 }).catch(() => {});
+      await h.shot('akaun-1-guna-akaun-lain');
+      await h.say('Tekan "Guna akaun Google lain".');
+      await h.hl('[data-act="gateSwitch"]', 1400);
+      await h.say('Google membuka senarai akaun. Pilih akaun sekolah, atau "Use another account" jika tiada dalam senarai.', 2500);
+      await h.click('[data-act="gateSwitch"]', { after: 2200 });
+      await pg.waitForSelector('#gPw', { timeout: 15000 });
+      await h.shot('akaun-2-kata-laluan');
+      await h.say('Jadual sekolah dijumpai. Masukkan kata laluan pentadbir jadual.');
+      await h.type('#gPw', 'rahsia123');
+      await h.click('[data-act="gatePw"]', { after: 1500 });
+      await pg.waitForSelector('header.topbar', { timeout: 15000 });
+      await h.say('Siap. Data sekolah yang betul dimuatkan, tidak bercampur dengan akaun peribadi.');
+      await h.say('Jika keluar skrin Tetapan awal, jangan isi. Akaun yang dipilih tiada jadual, jadi tukar akaun semula.');
+      await h.say('Guru yang hanya mahu melihat jadual tidak perlu akaun ini. Guna pautan guru.');
       await h.end('Terima kasih. WhatsApp 011-2087 9149');
     }
   }

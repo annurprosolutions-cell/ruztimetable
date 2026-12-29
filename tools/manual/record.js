@@ -56,7 +56,7 @@ async function backend(origin) {
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS' };
   const shared = new Set();
   const json = (route, body) => route.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'application/json' }, cors), body: JSON.stringify(body) });
-  const admin = (body) => handle(new Request('https://w.test/admin/licenses', { method: 'POST', headers: { authorization: 'Bearer adm', 'content-type': 'application/json' }, body: JSON.stringify(body) }), env);
+  const admin = (body) => handle(new Request('https://w.test/admin/licenses', { method: 'POST', headers: { authorization: 'Bearer adm', 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { now: FIXED.getTime() });
   const mocks = async (page) => {
     await page.route('**/config.js', async (route) => {
       const body = fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8')
@@ -80,7 +80,7 @@ async function backend(origin) {
     });
     await page.route('https://lesen.test/**', async (route) => {
       const r = route.request();
-      const res = await handle(new Request(r.url(), { method: r.method(), headers: r.headers(), body: ['GET', 'HEAD', 'OPTIONS'].includes(r.method()) ? undefined : r.postData() }), env, { fetch: tokeninfo });
+      const res = await handle(new Request(r.url(), { method: r.method(), headers: r.headers(), body: ['GET', 'HEAD', 'OPTIONS'].includes(r.method()) ? undefined : r.postData() }), env, { fetch: tokeninfo, now: FIXED.getTime() });
       const h = {}; res.headers.forEach((v, k) => { h[k] = v; });
       return route.fulfill({ status: res.status, headers: h, body: await res.text() });
     });
@@ -328,9 +328,9 @@ if (require.main === module) (async () => {
   try {
     const seed = await seedState(browser, base);
     const list = SCENES.filter((s) => !VIDS || !VIDS.length || VIDS.includes(s.id));
-    if (!VIDS) {
+    if (!VIDS || ONLY_SHOTS) {
       console.log('Gambar skrin');
-      for (const sc of SCENES) await runScene(browser, base, seed, sc, 'shot', log);
+      for (const sc of list) await runScene(browser, base, seed, sc, 'shot', log);
     }
     if (!ONLY_SHOTS) {
       console.log('Video');
