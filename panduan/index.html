@@ -233,18 +233,36 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
 <ol class="steps">
   <li>Tetapan, tab <b>Waktu &amp; rehat</b>, tekan <span class="btn">+ Aktiviti kelas (PKM)</span>. Baris PKM 15 minit ditambah sebelum rehat pertama, dan waktu selepasnya dianjak 15 minit. Laraskan jam jika perlu.</li>
   <li>Hanya Tahun 1? Guna <i>Waktu berbeza ikut kumpulan kelas</i> dan tambah baris PKM dalam set Tahun 1 sahaja. Bila PKM diperluas ke tahun lain, tambah baris yang sama dalam set tahun itu.</li>
-  <li>Guru kelas bertugas PKM secara lalai. Untuk guru lain, Data, Kelas, Edit, pilih <b>Guru bertugas PKM</b>.</li>
+  <li>Guru kelas bertugas PKM secara lalai. Untuk guru lain, Data, Kelas, Edit, pilih <b>Guru bertugas PKM</b>. Jika guru yang mengajar sebelum PKM terus bertugas, lihat bahagian seterusnya.</li>
   <li>Jana jadual. Penjana tidak meletak pelajaran pada waktu PKM, dan guru bertugas tidak dijadualkan mengajar kelas lain ketika itu.</li>
 </ol>
 <ul>
   <li>PKM tidak dikira dalam beban mengajar mingguan (kerana bukan subjek), tetapi dikira untuk had waktu sehari guru.</li>
   <li>Bila guru bertugas tidak hadir, Relief harian menunjukkan keperluan <i>PKM</i> untuk kelas itu.</li>
   <li><b>Petak PKM dalam jadual berkunci dan tidak boleh diklik.</b> Ini memang disengajakan supaya masanya tidak berubah. Guru dipilih di Data, Kelas, Edit, bukan pada petak.</li>
-  <li>Setiap kelas ada seorang guru bertugas untuk semua hari. Guru berlainan ikut hari belum disokong.</li>
+  <li>Dengan pilihan <i>guru kelas</i>, guru yang sama bertugas setiap hari. Dengan <i>guru waktu sebelumnya</i>, guru boleh berbeza setiap hari ikut jadual. Giliran sendiri yang tidak ikut jadual (contoh Isnin Cikgu A, Selasa Cikgu B) belum disokong.</li>
   <li>Kelas tanpa guru kelas diberi amaran sebelum jana. Isi guru kelas atau guru bertugas.</li>
   <li>Label boleh diubah (contoh Bacaan Yasin) untuk aktiviti lain yang dikendalikan guru kelas.</li>
 </ul>
 <figure><img src="img/pkm-borang-kelas.jpg" alt="Guru bertugas PKM"><figcaption>Data, Kelas, Edit: Guru bertugas PKM</figcaption></figure>
+<h3>Guru yang mengajar sebelum PKM/PPK terus bertugas</h3>
+<p>Ada sekolah yang tidak guna guru kelas untuk PKM atau PPK. Guru yang mengajar tepat sebelum waktu itu terus bertugas di kelas yang sama. Tonton video 20.</p>
+<div class="duo">
+  <figure><img src="img/pkm-guru-sebelum-tetapan.jpg" alt="Guru bertugas: guru waktu sebelumnya"><figcaption>Pilihan Guru bertugas pada baris PKM</figcaption></figure>
+  <figure><img src="img/pkm-guru-sebelum-jadual.jpg" alt="Guru PKM ikut waktu sebelumnya"><figcaption>Guru PKM ikut guru waktu 4 setiap hari</figcaption></figure>
+</div>
+<ol class="steps">
+  <li>Tetapan, tab <b>Waktu &amp; rehat</b>. Pada baris PKM/PPK, pastikan Jenis ialah <b>Aktiviti kelas (PKM)</b>.</li>
+  <li>Pilih <b>Guru bertugas: guru waktu sebelumnya</b>.</li>
+  <li>Jana jadual. Guru bertugas diambil daripada pelajaran tepat sebelum waktu itu, dan berubah sendiri bila waktu dialih. Guru itu tidak dijadualkan mengajar kelas lain ketika PKM.</li>
+</ol>
+<ul>
+  <li><b>Pernah buat subjek PPK sendiri?</b> Eksport JSON sebagai backup dahulu. Bila jenis baris ditukar kepada Aktiviti kelas, app menawarkan untuk membuang pelajaran dan subjek PPK yang tidak lagi diperlukan.</li>
+  <li>Bila guru itu tidak hadir, Relief harian menunjukkan contohnya <i>Waktu 3-4 + PKM</i>. Seorang guru ganti mengambil kedua-duanya.</li>
+  <li>Jika waktu sebelumnya ada beberapa guru, guru pertama dipilih. Tukar di Data, Pelajaran, Edit.</li>
+  <li>Jika petak sebelum PKM kosong, guru kelas digunakan jika dia lapang.</li>
+</ul>
+<figure><img src="img/pkm-guru-sebelum-relief.jpg" alt="Relief waktu mengajar dan PKM"><figcaption>Relief: waktu mengajar dan PKM dalam satu baris</figcaption></figure>
 <h3>Masa berbeza setiap hari · Beta</h3>
 <p>Untuk sekolah yang jam waktunya tidak sama setiap hari (contoh sesi petang: Isnin mula 11:30, Rabu mula 6:50 pagi, Jumaat mula 12:10):</p>
 <figure><img src="img/masa-hari-suis.jpg" alt="Suis masa berbeza setiap hari"><figcaption>Tandakan "Masa berbeza setiap hari" di tab Waktu &amp; rehat</figcaption></figure>
@@ -450,6 +468,27 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
   <li><span class="btn">Slip</span>: cetak slip relief untuk papan kenyataan atau bilik guru.</li>
   <li>Guru yang ada pautan guru akan nampak tugas relief mereka sendiri di telefon (lihat <a href="#guru">Bab 15</a>).</li>
 </ul>
+<h3>Program / kelas batal</h3>
+<p>Untuk hari yang ada ceramah, sukan atau peperiksaan: sebahagian kelas tidak belajar seperti biasa, kelas lain berjalan terus. Tonton video 20.</p>
+<ol class="steps">
+  <li>Relief, tab <b>Harian</b>, klik <span class="btn">+ Program / kelas batal</span>.</li>
+  <li>Isi nama program, tarikh, dan tempoh: sepanjang hari atau masa tertentu.</li>
+  <li>Tandakan kelas terlibat, satu demi satu atau ikut tahun / tingkatan.</li>
+  <li>Tandakan guru urus setia jika ada, kemudian Simpan.</li>
+  <li>Klik <span class="btn">Agih automatik</span>.</li>
+</ol>
+<div class="duo">
+  <figure><img src="img/program-borang.jpg" alt="Borang program"><figcaption>Kelas terlibat dan guru urus setia</figcaption></figure>
+  <figure><img src="img/program-relief.jpg" alt="Relief hari program"><figcaption>Relief selepas agih automatik</figcaption></figure>
+</div>
+<figure><img src="img/program-senarai.jpg" alt="Senarai program"><figcaption>Kesan program: waktu yang batal dan waktu urus setia yang perlu diganti</figcaption></figure>
+<ul>
+  <li>Kelas terlibat tidak perlu relief semasa program, dan guru yang lapang kerananya boleh dicadangkan sebagai guru ganti kelas lain.</li>
+  <li>Urus setia tidak dicadangkan semasa program. Kelas mereka yang masih berjalan masuk senarai keperluan relief.</li>
+  <li><b>Waktu yang bertindih dengan masa program dikira batal sepenuhnya.</b> Contoh: program mula 8:00, jadi waktu 7:30 hingga 8:10 turut batal.</li>
+  <li>Relief yang sudah diagih tetapi tidak lagi diperlukan akan dibuang. Klik Agih automatik semula.</li>
+  <li>Jadual asal dan hari lain tidak berubah. Padam program untuk kembali seperti biasa.</li>
+</ul>
 
 <h2 id="relief2"><span class="n">12.</span> Relief lanjutan dan peraturan</h2>
 <h3>Paparan semua guru</h3>
@@ -653,6 +692,7 @@ footer{margin-top:50px;padding-top:16px;border-top:1px solid var(--line);font-si
   <div><b>17</b> Aktiviti kelas: PKM 15 minit<video class="noprint" controls preload="none" playsinline src="video/17-aktiviti-kelas-pkm.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
   <div><b>18</b> Pelajaran berkumpulan<video class="noprint" controls preload="none" playsinline src="video/18-pelajaran-berkumpulan.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
   <div><b>19</b> Guna akaun Google lain<video class="noprint" controls preload="none" playsinline src="video/19-guna-akaun-google-lain.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
+  <div><b>20</b> Guru sebelum PKM dan kelas batal<video class="noprint" controls preload="none" playsinline src="video/20-guru-sebelum-pkm-dan-program.mp4" style="width:100%;margin-top:8px;border-radius:8px;background:#0f172a"></video></div>
 </div>
 
 <h2 id="hubungi"><span class="n">21.</span> Hubungi kami</h2>

@@ -508,7 +508,7 @@ module.exports = [
       await h.click('button[data-act="edit"][data-kind="kelas"]', { after: 900 });
       await h.hl('#theForm [name="actTeacherId"]', 1400);
       await h.shot('pkm-borang-kelas');
-      await h.say('Guru kelas masuk PKM secara lalai. Pilih guru lain dalam borang kelas jika perlu.');
+      await h.say('Guru kelas masuk PKM secara lalai. Pilih guru lain dalam borang kelas jika perlu. Untuk guru waktu sebelumnya, lihat video 20.');
       await h.click('.overlay [data-act="modalClose"]');
       await h.nav('jadual', { after: 600 });
       await h.click('button[data-act="generate"]', { after: 600 });
@@ -613,6 +613,67 @@ module.exports = [
       await h.say('Siap. Data sekolah yang betul dimuatkan, tidak bercampur dengan akaun peribadi.');
       await h.say('Jika keluar skrin Tetapan awal, jangan isi. Akaun yang dipilih tiada jadual, jadi tukar akaun semula.');
       await h.say('Guru yang hanya mahu melihat jadual tidak perlu akaun ini. Guna pautan guru.');
+      await h.end('Seterusnya: Guru PKM ikut waktu sebelumnya, dan program');
+    }
+  },
+  {
+    id: 'V20', file: '20-guru-sebelum-pkm-dan-program', title: 'Guru sebelum PKM dan kelas batal', sub: 'Guru waktu sebelumnya terus bertugas PKM, dan kelas batal kerana program',
+    async run(h) {
+      const { pg } = h;
+      await h.title('Guru sebelum PKM dan kelas batal', 'Guru waktu sebelumnya terus bertugas, dan batalkan kelas kerana program');
+      // bahagian 1: guru bertugas = guru waktu sebelumnya
+      await h.nav('tetapan', { after: 500 }); await h.tab('setTab', 'waktu');
+      await h.say('Bahagian 1: ada sekolah, guru yang mengajar sebelum PKM terus bertugas PKM, bukan guru kelas.');
+      await h.click('button[data-act="actAdd"]', { after: 1000 });
+      await h.scrollTo('select[data-f="duty"]', 900);
+      await h.say('Pada baris PKM, tukar Guru bertugas kepada "guru waktu sebelumnya".', 2600);
+      await h.select('select[data-f="duty"]', 'prev');
+      await h.hl('select[data-f="duty"]', 1300);
+      await h.shot('pkm-guru-sebelum-tetapan');
+      await h.nav('jadual', { after: 600 });
+      await h.click('button[data-act="generate"]', { after: 600 });
+      await pg.selectOption('#gMode', 'fresh'); await pg.selectOption('#gEffort', '2000');
+      await h.click('button[data-act="genStart"]', { after: 600 });
+      await pg.waitForFunction(() => !document.querySelector('.overlay') && UI.lastGen, null, { timeout: 30000 }).catch(() => {});
+      await h.W(700);
+      await h.scrollTo('td.cell.filled.locked', 900);
+      await h.shot('pkm-guru-sebelum-jadual', { wait: 5000 });
+      await h.say('Jana jadual. Guru PKM ikut guru waktu sebelumnya, jadi boleh berbeza setiap hari. Ia berubah sendiri bila waktu dialih.');
+      // guru contoh: mengajar sebelum PKM pada hari Isnin; kelas program: dua kelas lain
+      const d = await pg.evaluate(() => {
+        const s = UI.state, iso = '2026-11-02', a = s.lessons.find((l) => l.prev && l.actDay === 0 && l.teacherIds.length);
+        s.absences = [{ id: 'pg1', date: iso, teacherId: a.teacherIds[0], from: null, to: null, reason: 'MC', note: '' }]; s.reliefs = []; s.programs = [];
+        UI.relief = Object.assign(UI.relief || {}, { date: iso, tab: 'harian', view: 'senarai' }); UI.save(); UI.render();
+        const cls = s.classes.filter((c) => !a.classIds.includes(c.id)).slice(-2).map((c) => c.id);
+        // urus setia: mengajar pada masa program dalam kelas yang tidak terlibat, supaya keperluan relief urus setia kelihatan
+        const teach = (t) => TT.reliefNeeds(Object.assign({}, s, { absences: [], programs: [{ id: 'x', name: 'x', date: iso, from: '08:00', to: '10:00', classIds: cls, teacherIds: [t.id] }] }), iso).length;
+        const crew = s.teachers.filter((t) => t.id !== a.teacherIds[0]).find((t) => teach(t) === 1) || s.teachers.find((t) => t.id !== a.teacherIds[0]);
+        return { cls, crew: crew.id };
+      });
+      await h.nav('relief', { after: 900 });
+      await h.scrollTo('table.relief td:has-text("+ PKM")', 900);
+      await h.shot('pkm-guru-sebelum-relief');
+      await h.say('Bila guru itu tidak hadir, seorang guru ganti mengambil waktu mengajar dan PKM sekali.');
+      // bahagian 2: program
+      await h.scroll(0, 800);
+      await h.say('Bahagian 2: ada ceramah di dewan dan sebahagian kelas tidak berjalan. Tekan "Program / kelas batal".');
+      await h.click('button[data-act="programAdd"]', { after: 900 });
+      await h.type('#theForm [name="name"]', 'Ceramah Kesihatan di dewan', { delay: 40 });
+      await h.select('#theForm [name="scope"]', 'part');
+      await pg.fill('#theForm [name="from"]', '08:00'); await pg.fill('#theForm [name="to"]', '10:00');
+      await h.say('Isi nama, tarikh dan masa. Waktu yang bertindih dengan masa program dikira batal.');
+      for (const c of d.cls) await h.click(`#theForm label:has(input[name="classIds"][value="${c}"])`, { after: 300 });
+      await h.say('Tandakan kelas yang terlibat.', 1800);
+      await h.click(`#theForm label:has(input[name="teacherIds"][value="${d.crew}"])`, { after: 500 });
+      await h.say('Tandakan guru urus setia. Mereka tidak akan diberi relief semasa program.');
+      await h.shot('program-borang');
+      await h.click('[data-act="formSave"]', { after: 1300 });
+      await h.shot('program-senarai');
+      await h.say('Kelas terlibat tidak perlu relief. Kelas urus setia yang masih berjalan masuk senarai relief.');
+      await h.click('button[data-act="reliefAuto"]', { after: 1300 });
+      await h.scrollTo('table.relief', 900);
+      await h.shot('program-relief');
+      await h.say('Agih automatik. Guru yang kelasnya batal boleh jadi guru ganti. Hari lain tidak berubah.');
       await h.end('Terima kasih. WhatsApp 011-2087 9149');
     }
   }

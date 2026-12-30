@@ -477,7 +477,7 @@
   "id": "bantuan-lain",
   "topic": "Mula",
   "q": "Mana panduan penuh dan video?",
-  "a": "Buka panduan bergambar di annurtimetable.com/panduan/ (ada versi PDF) dan senarai 16 video di bahagian Senarai video panduan.",
+  "a": "Buka panduan bergambar di annurtimetable.com/panduan/ (ada versi PDF) dan senarai 20 video di bahagian Senarai video panduan.",
   "tags": "panduan manual video tutorial belajar pdf buku panduan",
   "link": "#video",
   "guru": false
