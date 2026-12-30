@@ -358,11 +358,11 @@
     return out;
   };
   // baris lebih dari satu hari dilipat jadi satu untuk senarai dan legenda cetakan
-  TT.foldActs = (lessons) => {
+  TT.foldActs = (lessons, oneClass) => {
     const out = [], by = new Map();
     for (const l of lessons) {
       if (!TT.isAutoDuty(l)) { out.push(l); continue; }
-      const key = `${l.subjectId}|${l.classIds.join()}`, x = by.get(key);
+      const key = oneClass ? l.subjectId : `${l.subjectId}|${l.classIds.join()}`, x = by.get(key); // oneClass: senarai untuk satu kelas (hari gabungan pun sebaris)
       if (!x) { const n = Object.assign({}, l, { teacherIds: l.teacherIds.slice() }); by.set(key, n); out.push(n); } else { x.perWeek += l.perWeek; x.teacherIds = [...new Set(x.teacherIds.concat(l.teacherIds))]; }
     }
     return out;

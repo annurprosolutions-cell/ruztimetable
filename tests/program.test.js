@@ -86,7 +86,7 @@ test('guru waktu sebelumnya: pelajaran dengan beberapa guru ikut pilihan; kelas 
   const b = TT.fromSheets(TT.toSheets(s, {}));
   assert.strictEqual(b.lessons.find((x) => x.id === l.id).dutyTeacherId, other.id);
   assert.strictEqual(b.periods.find((p) => p.type === 'act').duty, 'prev');
-  assert.strictEqual(TT.foldActs(s.lessons.filter((x) => x.classIds.includes(a.classIds[0]))).filter((x) => x.prev && x.classIds.length === 1).length, 1);
+  s.classes.forEach((c) => { const f = TT.foldActs(s.lessons.filter((x) => x.classIds.includes(c.id)), true).filter((x) => x.prev); assert.strictEqual(f.length, 1); assert.strictEqual(f[0].perWeek, 5); });
 });
 
 test('relief: guru ganti waktu sebelumnya terus mengambil aktiviti, satu keperluan sahaja', () => {

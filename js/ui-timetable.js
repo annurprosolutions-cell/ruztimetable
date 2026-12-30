@@ -390,7 +390,7 @@
     const e = entities(kind).find((x) => x.id === id); if (!e) return '';
     let legend = '';
     if (kind === 'class') {
-      const rows = TT.foldActs(s.lessons.filter((l) => l.classIds.includes(id))).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
+      const rows = TT.foldActs(s.lessons.filter((l) => l.classIds.includes(id)), true).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
       const homeroom = (m.teacher.get(e.homeroomId) || {}).name;
       legend = `<table class="tbl legend"><thead><tr><th>Subjek</th><th>Guru</th><th>W/mgg</th></tr></thead><tbody>${rows}</tbody></table>${homeroom ? `<p>Guru kelas: ${esc(homeroom)}</p>` : ''}`;
     }
