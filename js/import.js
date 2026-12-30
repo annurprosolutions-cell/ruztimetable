@@ -65,7 +65,7 @@
     const added = { classes: 0, subjects: 0, teachers: 0, rooms: 0 };
     if (mode === 'replace') {
       kinds.forEach((k) => { s[k] = []; });
-      s.lessons = []; s.placements = []; s.absences = []; s.reliefs = [];
+      s.lessons = []; s.placements = []; s.absences = []; s.reliefs = []; s.programs = [];
     }
     const has = (arr) => new Set(arr.map((x) => low(x.name)));
     if (kinds.includes('subjects')) {

@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.js tests/*.test.mjs",
-    "test:e2e": "node tests/e2e.js && node tests/e2e-ciri.js && node tests/e2e-akaun.js",
+    "test:e2e": "node tests/e2e.js && node tests/e2e-ciri.js && node tests/e2e-akaun.js && node tests/e2e-program.js",
     "gen:appscript": "node tools/gen-appscript.js",
     "bench": "node tools/bench.js"
   },

@@ -339,6 +339,7 @@
       if (UI._gen !== job) return;
       UI._gen = null; UI._lastRunMode = mode;
       S().placements = result.placements;
+      if (TT.prevDuty(S())) TT.syncActivities(S()); // guru bertugas ikut jadual baharu
       UI.lastGen = Object.assign({ at: new Date().toISOString(), mode }, result);
       UI.modalClose(); UI.save(); UI.render();
       UI.toast(result.unplaced.length ? `Siap, tetapi ${result.unplaced.length} waktu tidak dapat diletak. Lihat sebab di atas jadual.` : 'Jadual siap. Semua waktu diletak tanpa konflik.', result.unplaced.length ? 'err' : '');
@@ -389,7 +390,7 @@
     const e = entities(kind).find((x) => x.id === id); if (!e) return '';
     let legend = '';
     if (kind === 'class') {
-      const rows = s.lessons.filter((l) => l.classIds.includes(id)).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
+      const rows = TT.foldActs(s.lessons.filter((l) => l.classIds.includes(id))).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
       const homeroom = (m.teacher.get(e.homeroomId) || {}).name;
       legend = `<table class="tbl legend"><thead><tr><th>Subjek</th><th>Guru</th><th>W/mgg</th></tr></thead><tbody>${rows}</tbody></table>${homeroom ? `<p>Guru kelas: ${esc(homeroom)}</p>` : ''}`;
     }
@@ -408,7 +409,7 @@
     const s = S(), t = UI.meTeacher();
     if (!t) return UI.pickMe();
     const m = TT.maps(s), load = TT.teacherLoad(s).get(t.id) || 0;
-    const mine = s.lessons.filter((l) => l.teacherIds.includes(t.id));
+    const mine = TT.foldActs(s.lessons.filter((l) => l.teacherIds.includes(t.id)));
     const head = UI.pageHead({ crumbs: [['Jadual saya']], title: `Jadual saya · ${t.name}`, sub: `${weekText(s)} · ${mine.length} pelajaran · ${new Set(mine.flatMap((l) => l.classIds)).size} kelas`, metric: load, metricLabel: 'waktu seminggu', tone: 'blue' });
     const rows = mine.map((l) => { const lv = TT.lessonView(s, l, m, 'teacher', t.id); return `<tr><td><span class="sw" style="background:${esc((lv.sub || {}).color || '#999')}"></span>${esc(lv.subName || '?')}</td><td>${esc(TT.classNames(s, l.classIds))}</td><td>${l.perWeek}</td><td>${esc((m.room.get(l.roomId) || {}).name || '')}</td></tr>`; }).join('');
     return head + `<section class="card toolbar-card"><div class="toolbar"><span class="grow"></span><button class="btn" data-act="printMine">${UI.icon('printer')} Cetak jadual saya</button></div></section>

@@ -65,6 +65,7 @@
     archives: [], // sejarah yang telah diarkib: { title, url, before, count, at }
     subjects: [], teachers: [], classes: [], rooms: [], lessons: [],
     placements: [], absences: [], reliefs: [],
+    programs: [], // program / kelas batal pada satu tarikh: { id, name, date, from, to ('HH:MM' atau '' = sehari), classIds, teacherIds (urus setia) }
     settings: { relief: TT.defaultRelief(), jana: TT.defaultJana() }
   });
 
@@ -92,6 +93,7 @@
     s.classes.forEach((c) => { c.timeSet = c.timeSet && sets.has(c.timeSet) ? c.timeSet : ''; });
     s.reliefs.forEach((r) => { if (r.mergeClassId === undefined) r.mergeClassId = null; });
     s.archives = (s.archives || []).filter((x) => x && x.before);
+    s.programs = (Array.isArray(s.programs) ? s.programs : []).filter((x) => x && x.id && x.date).map((x) => ({ id: x.id, name: x.name || 'Program', date: x.date, from: x.from || '', to: x.to || '', classIds: x.classIds || [], teacherIds: x.teacherIds || [] }));
     s.blocks = (s.blocks || []).filter((b) => b && b.id).map((b) => ({ id: b.id, name: b.name || 'Sekatan', days: (b.days || []).map(Number).filter((d) => d >= 0), from: b.from | 0, to: b.to == null ? b.from | 0 : b.to | 0, teacherIds: b.teacherIds || [], dept: b.dept || '' }));
     return s;
   };
@@ -130,7 +132,7 @@
     const off = d != null && TT.perDay(s) ? ((cfgOf(s, k | 0).dayOff || {})[d] || []) : [];
     for (const p of TT.periodsOn(s, k, d)) {
       if (p.type === 'break') { brk = true; continue; }
-      out.push({ index: out.length, label: p.label, start: p.start, end: p.end, breakBefore: brk && out.length > 0, off: off.includes(out.length), act: p.type === 'act' });
+      out.push({ index: out.length, label: p.label, start: p.start, end: p.end, breakBefore: brk && out.length > 0, off: off.includes(out.length), act: p.type === 'act', prev: p.type === 'act' && p.duty === 'prev' });
       brk = false;
     }
     return out;
@@ -312,6 +314,10 @@
       if (x.roomId && !s.rooms.some((r) => r.id === x.roomId)) x.roomId = null;
     });
     s.reliefs = s.reliefs.filter((r) => l.has(r.lessonId));
+    (s.programs || []).forEach((p) => {
+      p.classIds = p.classIds.filter((id) => s.classes.some((c) => c.id === id));
+      p.teacherIds = p.teacherIds.filter((id) => s.teachers.some((t) => t.id === id));
+    });
     return s;
   };
 
@@ -338,6 +344,46 @@
   TT.actTeacherOf = (s, c) => {
     const has = (id) => !!id && s.teachers.some((t) => t.id === id);
     return has(c.actTeacherId) ? c.actTeacherId : has(c.homeroomId) ? c.homeroomId : null;
+  };
+  // Mod "guru waktu sebelumnya" (baris waktu duty: 'prev'): guru yang mengajar kelas itu tepat sebelum aktiviti terus bertugas,
+  // jadi gurunya berbeza ikut hari dan ikut jadual semasa. Setiap kelas dan hari ada pelajaran aktiviti sendiri (id ..._d0).
+  TT.isAutoDuty = (l) => TT.isAct(l) && !!l.prev;
+  TT.prevDuty = (s) => TT.timeSetList(s).some((x) => (x.periods || []).some((p) => p.type === 'act' && p.duty === 'prev'));
+  // guru yang terus bertugas: pilihan dalam pelajaran, jika tidak guru pertama
+  TT.dutyTeacherOf = (l) => (!l || TT.isAct(l) ? null : l.teacherIds.includes(l.dutyTeacherId) ? l.dutyTeacherId : l.teacherIds[0] || null);
+  // slot aktiviti mod "guru waktu sebelumnya" yang tepat selepas waktu `last` dalam set k pada hari d
+  TT.dutySlots = (tm, k, d, last) => {
+    const st = tm.sets[k] || tm.sets[0], out = [];
+    for (let p = last + 1; p < st.slots.length && st.slots[p].prev && (st.open[d] || [])[p]; p++) out.push(p);
+    return out;
+  };
+  // baris lebih dari satu hari dilipat jadi satu untuk senarai dan legenda cetakan
+  TT.foldActs = (lessons) => {
+    const out = [], by = new Map();
+    for (const l of lessons) {
+      if (!TT.isAutoDuty(l)) { out.push(l); continue; }
+      const key = `${l.subjectId}|${l.classIds.join()}`, x = by.get(key);
+      if (!x) { const n = Object.assign({}, l, { teacherIds: l.teacherIds.slice() }); by.set(key, n); out.push(n); } else { x.perWeek += l.perWeek; x.teacherIds = [...new Set(x.teacherIds.concat(l.teacherIds))]; }
+    }
+    return out;
+  };
+  // Sekolah yang mencipta "subjek" aktiviti sendiri pada waktu ini (cth PPK Isnin, PPK Selasa): cari pelajaran yang SEMUA
+  // penempatannya hanya pada waktu itu, dan sama ada gurunya ialah guru waktu sebelumnya. Dipanggil sebelum jenis baris ditukar.
+  TT.actLeftovers = (s, k, slot) => {
+    const m = TT.maps(s), by = new Map(), prevAt = new Map();
+    for (const p of s.placements) {
+      const l = m.lesson.get(p.lessonId); if (!l || TT.lessonSetIdx(s, l, m.cls) !== k) continue;
+      if (!by.has(l.id)) by.set(l.id, { l, on: 0, off: 0, days: [] });
+      const x = by.get(l.id);
+      if (p.start === slot && p.len === 1) { x.on++; x.days.push(p.day); } else x.off++;
+      if (p.start + p.len === slot) l.classIds.forEach((c) => prevAt.set(`${c}|${p.day}`, l));
+    }
+    const found = [...by.values()].filter((x) => x.on && !x.off && !TT.isAct(x.l));
+    let cells = 0, match = 0;
+    found.forEach((x) => x.days.forEach((d) => { const q = prevAt.get(`${x.l.classIds[0]}|${d}`); cells++; if (q && x.l.teacherIds.some((t) => q.teacherIds.includes(t))) match++; }));
+    const lessonIds = found.map((x) => x.l.id), ids = new Set(lessonIds);
+    const subjectIds = [...new Set(found.map((x) => x.l.subjectId))].filter((sid) => !s.lessons.some((l) => !ids.has(l.id) && (l.subjectId === sid || (l.groups || []).some((g) => g.subjectId === sid))));
+    return { lessonIds, subjectIds, cells, match };
   };
   // tambah baris aktiviti (lalai PKM, 15 minit) sebelum rehat pertama set k. Waktu selepasnya dianjak 15 minit; had hari,
   // masa ikut hari, "tiada kelas" dan penempatan sedia ada dianjak supaya setiap pelajaran kekal pada waktunya. Pulangkan indeks slot.
@@ -366,7 +412,7 @@
     const sets = TT.timeSetList(s);
     const anyAct = sets.some((x) => (x.periods || []).some((p) => p.type === 'act'));
     if (!anyAct && !s.lessons.some(TT.isAct) && !s.subjects.some(TT.isAct)) return s;
-    const tm = TT.timeModel(s), lessons = new Map(), subj = new Map(), pls = [], actSlots = new Map();
+    const tm = TT.timeModel(s), lessons = new Map(), subj = new Map(), pls = [], actSlots = new Map(), autos = [];
     sets.forEach((set, k) => {
       const st = tm.sets[k];
       st.slots.forEach((sl, p) => {
@@ -377,6 +423,7 @@
         subj.set(sid, label);
         const days = st.open.map((o, d) => (o[p] ? d : -1)).filter((d) => d >= 0);
         if (!days.length) return;
+        if (sl.prev) { autos.push({ set, k, p, sid, days }); return; }
         for (const c of s.classes) {
           if ((tm.classSet.get(c.id) || 0) !== k) continue;
           const t = TT.actTeacherOf(s, c), id = `act_${set.id || 'u'}_${p}_${c.id}`;
@@ -401,8 +448,48 @@
       for (let q = pl.start; q < pl.start + pl.len; q++) if (a.has(q)) return false;
       return true;
     }).concat(pls);
+    if (autos.length) syncAutoDuty(s, tm, autos, lessonSet, clsMap);
     return s;
   };
+
+  // mod "guru waktu sebelumnya": guru bertugas diambil daripada pelajaran yang diletak tepat sebelum aktiviti pada hari itu.
+  // Kelas gabungan berkongsi satu aktiviti. Waktu sebelumnya kosong: guru aktiviti / guru kelas, tetapi hanya jika guru itu lapang.
+  function syncAutoDuty(s, tm, autos, lessonSet, clsMap) {
+    const at = new Map(), busy = new Map(), wait = [];
+    const occupy = (tid, d, r) => { const key = `${tid}|${d}`; if (!busy.has(key)) busy.set(key, []); busy.get(key).push(r); };
+    for (const pl of s.placements) {
+      const l = lessonSet.get(pl.lessonId); if (!l || pl.day >= tm.D) continue;
+      const k = TT.lessonSetIdx(s, l, clsMap);
+      for (let q = pl.start; q < pl.start + pl.len; q++) l.classIds.forEach((c) => at.set(`${c}|${pl.day}|${q}`, pl));
+      l.teacherIds.forEach((t) => occupy(t, pl.day, TT.atomRange(tm, k, pl.start, pl.len, pl.day)));
+    }
+    for (const { set, k, p, sid, days } of autos) {
+      let q = p - 1; while (q >= 0 && tm.sets[k].slots[q].prev) q--;
+      const range = (d) => TT.atomRange(tm, k, p, 1, d);
+      for (const d of days) {
+        const done = new Set();
+        for (const c of s.classes) {
+          if ((tm.classSet.get(c.id) || 0) !== k || done.has(c.id)) continue;
+          const pl = q >= 0 ? at.get(`${c.id}|${d}|${q}`) : null, prev = pl && lessonSet.get(pl.lessonId);
+          const t = prev ? TT.dutyTeacherOf(prev) : null;
+          const classIds = t ? prev.classIds.filter((x) => clsMap.has(x)) : [c.id];
+          classIds.forEach((x) => done.add(x));
+          const id = `act_${set.id || 'u'}_${p}_${classIds[0]}_d${d}`;
+          const l = { id, classIds, subjectId: sid, teacherIds: t ? [t] : [], perWeek: 1, doubles: 0, roomId: null, act: true, actSlot: p, actDay: d, prev: true };
+          if (t) occupy(t, d, range(d)); else wait.push({ l, c, d, r: range(d) });
+          s.lessons.push(l);
+          s.placements.push({ unit: `${id}:0`, lessonId: id, len: 1, day: d, start: p, locked: true });
+        }
+      }
+    }
+    for (const { l, c, d, r } of wait) {
+      const t = TT.actTeacherOf(s, c); if (!t) continue;
+      const teacher = s.teachers.find((x) => x.id === t), bl = TT.blockedAtoms(s, tm, teacher);
+      let free = !(busy.get(`${t}|${d}`) || []).some((x) => x[0] < r[1] && r[0] < x[1]);
+      for (let a = r[0]; free && a < r[1]; a++) if (bl.has(d * tm.A + a)) free = false;
+      if (free) { l.teacherIds = [t]; occupy(t, d, r); }
+    }
+  }
 
   TT.unplaced = (s) => {
     const have = new Set(s.placements.map((p) => p.unit));
@@ -412,7 +499,7 @@
   // beban mengajar seminggu. Aktiviti kelas (PKM) bukan subjek, jadi tidak dikira kecuali withAct (semakan kapasiti)
   TT.teacherLoad = (s, withAct) => {
     const load = new Map(s.teachers.map((t) => [t.id, 0]));
-    for (const l of s.lessons) { if (!withAct && TT.isAct(l)) continue; for (const id of l.teacherIds) if (load.has(id)) load.set(id, load.get(id) + (l.perWeek | 0)); }
+    for (const l of s.lessons) { if (TT.isAct(l) && (!withAct || l.prev)) continue; for (const id of l.teacherIds) if (load.has(id)) load.set(id, load.get(id) + (l.perWeek | 0)); }
     return load;
   };
 
@@ -501,6 +588,7 @@
         for (let a = a0; a < a1; a++) {
           if (bl.has(pl.day * tm.A + a)) { add('error', `${t.name} tidak boleh mengajar ${when(pl.day, a)} (${label})`, [pl.unit]); break; }
         }
+        if (l.prev) continue; // sambungan waktu sebelumnya, bukan waktu tambahan
         const key = `${tid}|${pl.day}`; tDay.set(key, (tDay.get(key) || 0) + u.len);
       }
     }
@@ -522,6 +610,11 @@
     });
     const maxRun = TT.maxRun(s);
     TT.longRuns(s, maxRun, tm).forEach((r) => issues.push({ sev: 'warn', msg: `${(m.teacher.get(r.teacherId) || {}).name} mengajar ${r.n} waktu berturut-turut pada ${days[r.day].name}, ${r.start}-${r.end} (had ${maxRun})` }));
+    // aktiviti "guru waktu sebelumnya" tanpa guru: hanya bermakna selepas jadual ada pelajaran
+    if (s.placements.some((p) => !TT.isAct(p.lessonId))) {
+      const none = s.lessons.filter((l) => l.prev && !l.teacherIds.length && l.classIds.some((c) => s.placements.some((p) => !TT.isAct(p.lessonId) && p.day === l.actDay && (m.lesson.get(p.lessonId) || { classIds: [] }).classIds.includes(c))));
+      if (none.length) issues.push({ sev: 'warn', msg: `${none.length} petak ${(m.subject.get(none[0].subjectId) || {}).name || TT.ACT_LABEL} tiada guru bertugas kerana waktu sebelumnya kosong: ${none.slice(0, 4).map((l) => `${TT.classNames(s, l.classIds)} (${days[l.actDay].name})`).join(', ')}${none.length > 4 ? ' dan lain-lain' : ''}` });
+    }
     const un = TT.unplaced(s).length;
     if (un) issues.push({ sev: 'warn', msg: `${un} waktu pelajaran belum diletakkan dalam jadual` });
     return { issues, bad };
@@ -551,6 +644,7 @@
     tm.bad.forEach((msg) => out.push({ sev: 'error', msg: `Set waktu ${msg}` }));
     TT.nearTimes(tm).forEach((x) => out.push({ sev: 'warn', msg: x }));
     for (const l of s.lessons) {
+      if (l.prev) { l.classIds.forEach((c) => cLoad.set(c, (cLoad.get(c) || 0) + 1)); continue; } // guru ikut jadual, bukan data
       const lab = TT.lessonLabel(s, l);
       if (!l.classIds.length) out.push({ sev: 'error', msg: `Pelajaran "${lab}" tiada kelas` });
       if (!l.teacherIds.length) out.push({ sev: 'warn', msg: TT.isAct(l) ? `Kelas ${TT.classNames(s, l.classIds)}: tiada guru bertugas ${(m.subject.get(l.subjectId) || {}).name || TT.ACT_LABEL}. Isi guru kelas, atau pilih guru bertugas dalam borang kelas.` : `Pelajaran "${lab}" tiada guru` });
@@ -644,11 +738,19 @@
     for (let j = 1; j < unit.len; j++) {
       if (st.slots[start + j].breakBefore) return { ok: false, reason: 'Waktu berganda tidak boleh melintasi rehat', blockers: [] };
     }
+    // slot aktiviti mod "guru waktu sebelumnya" dipadankan semula selepas alih; ia sendiri tidak boleh diisi pelajaran
+    if (!TT.isAct(l)) for (let j = 0; j < unit.len; j++) if (st.slots[start + j].prev) return { ok: false, reason: `Waktu ini untuk ${st.slots[start + j].label || TT.ACT_LABEL}`, blockers: [] };
     const [a0, a1] = TT.atomRange(tm, k, start, unit.len, day);
+    // tempoh sibuk seorang guru: pelajaran itu, tambah aktiviti selepasnya jika guru itu yang terus bertugas
+    const spans = (x, kx, p, len, tid) => {
+      const out = [TT.atomRange(tm, kx, p, len, day)];
+      if (TT.dutyTeacherOf(x) === tid) TT.dutySlots(tm, kx, day, p + len - 1).forEach((q) => out.push(TT.atomRange(tm, kx, q, 1, day)));
+      return out;
+    };
     for (const tid of l.teacherIds) {
       const t = m.teacher.get(tid); if (!t) continue;
       const un = TT.teacherUnavail(s, t), bl = TT.blockedAtoms(s, tm, t, un);
-      for (let a = a0; a < a1; a++) {
+      for (const [x0, x1] of spans(l, k, start, unit.len, tid)) for (let a = x0; a < x1; a++) {
         if (bl.has(day * tm.A + a)) {
           const why = Object.keys(un).map((x) => x.split('-').map(Number)).find(([d, p]) => d === day && tm.span[0][d][p] && tm.span[0][d][p][0] <= a && a < tm.span[0][d][p][1]);
           const name = why && un[why.join('-')];
@@ -661,12 +763,13 @@
       if (ignore.has(pl.unit) || pl.day !== day) continue;
       const o = ctx.units.get(pl.unit); if (!o) continue;
       const ol = m.lesson.get(o.lessonId), ok = TT.lessonSetIdx(s, ol, m.cls);
+      if (ol.prev) continue;
       const sharedC = ol.classIds.find((c) => l.classIds.includes(c));
       let hit = false;
       if (sharedC) hit = !(pl.start >= start + unit.len || start >= pl.start + o.len);
       const [b0, b1] = TT.atomRange(tm, ok, pl.start, o.len, day);
       const overlap = b0 < a1 && a0 < b1;
-      const sharedT = overlap && ol.teacherIds.find((t) => l.teacherIds.includes(t));
+      const sharedT = ol.teacherIds.find((t) => l.teacherIds.includes(t) && spans(l, k, start, unit.len, t).some((x) => spans(ol, ok, pl.start, o.len, t).some((y) => y[0] < x[1] && x[0] < y[1])));
       const sharedR = overlap && ol.roomId && ol.roomId === l.roomId;
       if (hit || sharedT || sharedR) {
         blockers.add(pl.unit);
@@ -682,7 +785,10 @@
   const placementOf = (s, id) => s.placements.find((p) => p.unit === id);
 
   // alih unit ke slot baharu; jika slot diduduki satu unit lain, cuba tukar tempat
-  TT.applyMove = (s, unitId, day, start) => {
+  // pelajaran beralih = guru bertugas aktiviti "guru waktu sebelumnya" turut berubah
+  const reDuty = (s, r) => { if (r && r.ok !== false && TT.prevDuty(s)) TT.syncActivities(s); return r; };
+  TT.applyMove = (s, unitId, day, start) => reDuty(s, moveUnit(s, unitId, day, start));
+  const moveUnit = (s, unitId, day, start) => {
     const unit = TT.buildUnits(s).find((u) => u.id === unitId);
     if (!unit) return { ok: false, reason: 'Unit tidak wujud' };
     const cur = placementOf(s, unitId);
@@ -706,9 +812,11 @@
     const od = other.day, os = other.start, cd = cur.day, cs = cur.start;
     other.day = cd; other.start = cs; cur.day = od; cur.start = os;
     // dua unit berlainan panjang boleh bertindih sesama sendiri selepas tukar; semak dan batalkan jika perlu
+    if (TT.prevDuty(s)) TT.syncActivities(s);
     const bad = TT.validate(s).bad;
     if (bad.has(unitId) || bad.has(other.unit)) {
       other.day = od; other.start = os; cur.day = cd; cur.start = cs;
+      if (TT.prevDuty(s)) TT.syncActivities(s);
       return { ok: false, reason: 'Tukar tempat menyebabkan konflik lain' };
     }
     return { ok: true, swapped: true };
@@ -717,7 +825,7 @@
   TT.unplace = (s, unitId) => {
     const p = placementOf(s, unitId);
     if (p && p.locked) return false;
-    s.placements = s.placements.filter((x) => x.unit !== unitId); return true;
+    s.placements = s.placements.filter((x) => x.unit !== unitId); reDuty(s, {}); return true;
   };
   TT.toggleLock = (s, unitId) => { const p = placementOf(s, unitId); if (p) p.locked = !p.locked; };
 

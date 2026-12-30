@@ -5,7 +5,7 @@
   // Format storan Google Sheets. Satu tab bagi setiap jenis data, baris pertama = tajuk lajur.
   // Lajur "(rujukan)" hanya untuk dibaca manusia dan diabaikan semasa memuat.
   const FORMAT = 1;
-  TT.SHEET_TABS = ['Meta', 'Sekolah', 'Waktu', 'Subjek', 'Guru', 'Kelas', 'Bilik', 'Pelajaran', 'Jadual', 'TidakHadir', 'Relief'];
+  TT.SHEET_TABS = ['Meta', 'Sekolah', 'Waktu', 'Subjek', 'Guru', 'Kelas', 'Bilik', 'Pelajaran', 'Jadual', 'TidakHadir', 'Relief', 'Program'];
   TT.SHEET_SCOPE = 'https://www.googleapis.com/auth/drive.file openid email';
 
   const list = (a) => (a || []).join(',');
@@ -50,15 +50,15 @@
         ['arkib', s.archives.length ? JSON.stringify(s.archives) : ''],
         ['masa_ikut_hari', yn(s.school.perDayTime)],
         ['masa_hari_set_utama', Object.keys(s.dayTimes || {}).length || Object.keys(s.dayOff || {}).length ? JSON.stringify({ dayTimes: s.dayTimes, dayOff: s.dayOff }) : '']],
-      Waktu: [['label', 'mula', 'tamat', 'jenis']].concat(s.periods.map((p) => [p.label, p.start, p.end, p.type === 'break' ? 'rehat' : p.type === 'act' ? 'aktiviti' : 'belajar'])),
+      Waktu: [['label', 'mula', 'tamat', 'jenis', 'guru_bertugas']].concat(s.periods.map((p) => [p.label, p.start, p.end, p.type === 'break' ? 'rehat' : p.type === 'act' ? 'aktiviti' : 'belajar', p.type === 'act' && p.duty === 'prev' ? 'waktu sebelumnya' : ''])),
       Subjek: [['id', 'nama', 'kod', 'warna', 'subjek_berat', 'aturan']].concat(s.subjects.map((x) => [x.id, x.name, x.short, x.color, yn(x.heavy), x.aturan ? JSON.stringify(x.aturan) : ''])),
       Guru: [['id', 'nama', 'kod', 'panitia', 'subjek_id', 'had_sehari', 'had_seminggu', 'kecuali_relief', 'tidak_boleh (hari-waktu)', 'subjek (rujukan)', 'jawatan']]
         .concat(s.teachers.map((t) => [t.id, t.name, t.short, t.dept || '', list(t.subjectIds), t.maxPerDay, t.maxPerWeek, yn(t.noRelief), unavail(t), t.subjectIds.map(sname).join(', '), t.role || ''])),
       Kelas: [['id', 'nama', 'tingkatan', 'guru_kelas_id', 'guru_kelas (rujukan)', 'set_waktu', 'guru_aktiviti_id']]
         .concat(s.classes.map((c) => [c.id, c.name, c.level == null ? '' : c.level, c.homeroomId || '', tname(c.homeroomId), c.timeSet || '', c.actTeacherId || ''])),
       Bilik: [['id', 'nama', 'jenis']].concat(s.rooms.map((r) => [r.id, r.name, r.type || ''])),
-      Pelajaran: [['id', 'kelas_id', 'subjek_id', 'guru_id', 'waktu_seminggu', 'berganda', 'bilik_id', 'kelas (rujukan)', 'subjek (rujukan)', 'guru (rujukan)', 'kumpulan']]
-        .concat(s.lessons.map((l) => [l.id, list(l.classIds), l.subjectId, list(l.teacherIds), l.perWeek, l.doubles || 0, l.roomId || '', TT.classNames(s, l.classIds), TT.groupsOf(l) ? TT.groupsOf(l).map((g) => sname(g.subjectId)).join(' / ') : sname(l.subjectId), TT.groupsOf(l) ? TT.groupsOf(l).map((g) => `${sname(g.subjectId)}: ${g.teacherIds.map(tname).join(' + ')}`).join(' | ') : l.teacherIds.map(tname).join(' + '), TT.groupsOf(l) ? JSON.stringify(l.groups) : ''])),
+      Pelajaran: [['id', 'kelas_id', 'subjek_id', 'guru_id', 'waktu_seminggu', 'berganda', 'bilik_id', 'kelas (rujukan)', 'subjek (rujukan)', 'guru (rujukan)', 'kumpulan', 'guru_terus_bertugas_id']]
+        .concat(s.lessons.map((l) => [l.id, list(l.classIds), l.subjectId, list(l.teacherIds), l.perWeek, l.doubles || 0, l.roomId || '', TT.classNames(s, l.classIds), TT.groupsOf(l) ? TT.groupsOf(l).map((g) => sname(g.subjectId)).join(' / ') : sname(l.subjectId), TT.groupsOf(l) ? TT.groupsOf(l).map((g) => `${sname(g.subjectId)}: ${g.teacherIds.map(tname).join(' + ')}`).join(' | ') : l.teacherIds.map(tname).join(' + '), TT.groupsOf(l) ? JSON.stringify(l.groups) : '', l.dutyTeacherId || ''])),
       Jadual: [['unit', 'pelajaran_id', 'panjang', 'hari', 'waktu', 'dikunci', 'hari (rujukan)', 'masa (rujukan)', 'pelajaran (rujukan)']]
         .concat(s.placements.map((p) => {
           const l = m.lesson.get(p.lessonId), sl = l && (TT.multiTime(s) || TT.perDay(s)) ? TT.slots(s, l && TT.multiTime(s) ? TT.lessonSetIdx(s, l, m.cls) : 0, p.day) : slots;
@@ -66,12 +66,15 @@
           return [p.unit, p.lessonId, p.len, p.day + 1, p.start + 1, yn(p.locked), (days[p.day] || {}).name || '', a ? `${a.start}-${b.end}` : '', l ? TT.lessonLabel(s, l) : ''];
         })),
       TidakHadir: [TT.ABSENCE_HEAD].concat(s.absences.map((a) => TT.absenceRow(s, a, tname))),
-      Relief: [TT.RELIEF_HEAD].concat(s.reliefs.map((r) => TT.reliefRow(s, r, tname)))
+      Relief: [TT.RELIEF_HEAD].concat(s.reliefs.map((r) => TT.reliefRow(s, r, tname))),
+      Program: [TT.PROGRAM_HEAD].concat((s.programs || []).map((p) => TT.programRow(s, p, tname)))
     };
   };
 
   TT.RELIEF_HEAD = ['id', 'kunci', 'tarikh', 'guru_tiada_id', 'unit', 'pelajaran_id', 'kelas_id', 'subjek_id', 'waktu', 'status', 'guru_ganti_id', 'catatan', 'guru_tiada (rujukan)', 'guru_ganti (rujukan)', 'gabung_kelas_id'];
   TT.ABSENCE_HEAD = ['id', 'tarikh', 'guru_id', 'dari_waktu', 'hingga_waktu', 'sebab', 'catatan', 'guru (rujukan)'];
+  TT.PROGRAM_HEAD = ['id', 'tarikh', 'nama', 'mula', 'tamat', 'kelas_id', 'urus_setia_id', 'kelas (rujukan)', 'urus_setia (rujukan)'];
+  TT.programRow = (s, p, tname) => [p.id, p.date, p.name, p.from || '', p.to || '', list(p.classIds), list(p.teacherIds), TT.classNames(s, p.classIds), p.teacherIds.map(tname).join(', ')];
   TT.reliefRow = (s, r, tname) => [r.id, r.key, r.date, r.absentTeacherId, r.unitId || '', r.lessonId, list(r.classIds), r.subjectId || '', r.periods.map((p) => p + 1).join(','), r.status, r.reliefTeacherId || '', r.note || '', tname(r.absentTeacherId), tname(r.reliefTeacherId), r.mergeClassId || ''];
   TT.absenceRow = (s, a, tname) => [a.id, a.date, a.teacherId, a.from == null ? '' : a.from + 1, a.to == null ? '' : a.to + 1, a.reason || '', a.note || '', tname(a.teacherId)];
 
@@ -115,7 +118,7 @@
     try { if (str(sk.arkib)) s.archives = JSON.parse(str(sk.arkib)); } catch (e) { /* abaikan */ }
     s.school.perDayTime = yes(sk.masa_ikut_hari);
     try { if (str(sk.masa_hari_set_utama)) { const x = JSON.parse(str(sk.masa_hari_set_utama)); s.dayTimes = x.dayTimes || {}; s.dayOff = x.dayOff || {}; } } catch (e) { /* abaikan */ }
-    const per = rowsOf(tabs, 'Waktu').map((r) => ({ label: str(r.label), start: hhmm(r.mula), end: hhmm(r.tamat), type: /rehat|break/i.test(str(r.jenis)) ? 'break' : /aktiviti|act/i.test(str(r.jenis)) ? 'act' : 'lesson' }));
+    const per = rowsOf(tabs, 'Waktu').map((r) => ({ label: str(r.label), start: hhmm(r.mula), end: hhmm(r.tamat), type: /rehat|break/i.test(str(r.jenis)) ? 'break' : /aktiviti|act/i.test(str(r.jenis)) ? 'act' : 'lesson', ...(/sebelum/i.test(str(r.guru_bertugas)) ? { duty: 'prev' } : {}) }));
     if (per.length) s.periods = per;
     s.subjects = rowsOf(tabs, 'Subjek').filter((r) => str(r.id)).map((r) => {
       const o = { id: str(r.id), name: str(r.nama), short: str(r.kod) || str(r.nama).slice(0, 3).toUpperCase(), color: str(r.warna) || '#64748b', heavy: yes(r.subjek_berat) };
@@ -133,6 +136,7 @@
     s.lessons = rowsOf(tabs, 'Pelajaran').filter((r) => str(r.id)).map((r) => ({
       id: str(r.id), classIds: split(r.kelas_id), subjectId: str(r.subjek_id), teacherIds: split(r.guru_id),
       perWeek: num(r.waktu_seminggu, 0), doubles: num(r.berganda, 0), roomId: str(r.bilik_id) || null,
+      ...(str(r.guru_terus_bertugas_id) ? { dutyTeacherId: str(r.guru_terus_bertugas_id) } : {}),
       ...(str(r.kumpulan) ? (() => { try { const g = JSON.parse(str(r.kumpulan)); return Array.isArray(g) ? { groups: g } : {}; } catch (e) { return {}; } })() : {})
     }));
     s.placements = rowsOf(tabs, 'Jadual').filter((r) => str(r.unit)).map((r) => ({
@@ -148,6 +152,7 @@
       classIds: split(r.kelas_id), subjectId: str(r.subjek_id), periods: split(r.waktu).map(Number).filter(Number.isFinite).map((p) => p - 1),
       status: str(r.status) || 'assigned', reliefTeacherId: str(r.guru_ganti_id) || null, note: str(r.catatan), mergeClassId: str(r.gabung_kelas_id) || null
     }));
+    s.programs = rowsOf(tabs, 'Program').filter((r) => str(r.id)).map((r) => ({ id: str(r.id), date: isoDate(r.tarikh), name: str(r.nama), from: hhmm(r.mula), to: hhmm(r.tamat), classIds: split(r.kelas_id), teacherIds: split(r.urus_setia_id) }));
     TT.migrate(s); TT.reconcile(s); TT.prunePlacements(s);
     return s;
   };

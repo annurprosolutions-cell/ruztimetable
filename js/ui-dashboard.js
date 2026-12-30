@@ -77,7 +77,7 @@
       const scope = a.from == null && a.to == null ? 'sehari' : `waktu ${(a.from || 0) + 1}-${(a.to == null ? TT.slots(s).length - 1 : a.to) + 1}`;
       return `<button class="urow" ${UI.goAttr({ page: 'relief', date: d })}><i class="dot ${tone}"></i><div><b>${esc(t.name || '?')} · ${esc(a.reason)}</b><small>${esc(TT.weekdayOf(d))}, ${esc(TT.shortDate(d))} · ${scope}</small></div><span class="chip-s ${tone === 'green' ? 'green' : 'grey'}">${!total ? 'Tiada kelas' : open ? 'Belum agih' : 'Siap'}</span>${UI.icon('chevRight')}</button>`;
     }).join('');
-    return `<section class="card dark today"><div class="ch"><div><h2>${day === today ? 'Hari ini' : 'Hari persekolahan seterusnya'}</h2><small>${esc(TT.weekdayOf(day))}, ${TT.fmtDate(day)} · ${sum.absent.length} guru tidak hadir · ${sum.periods - sum.open}/${sum.periods} waktu relief selesai</small></div><button class="pill o" ${UI.goAttr({ page: 'relief', date: day })}>Lihat semua</button></div>
+    return `<section class="card dark today"><div class="ch"><div><h2>${day === today ? 'Hari ini' : 'Hari persekolahan seterusnya'}</h2><small>${esc(TT.weekdayOf(day))}, ${TT.fmtDate(day)} · ${sum.absent.length} guru tidak hadir${sum.programs.map((p) => ` · ${esc(p.name)}`).join('')} · ${sum.periods - sum.open}/${sum.periods} waktu relief selesai</small></div><button class="pill o" ${UI.goAttr({ page: 'relief', date: day })}>Lihat semua</button></div>
       <div class="drows">${rows.slice(0, 4).join('') || `<div class="drow empty"><div><b>Tiada guru tidak hadir dicatat</b><small>Rekod ketidakhadiran untuk menjana keperluan relief</small></div><div class="r"><button class="pill w" data-act="absenceAdd" data-date="${day}">+ Tidak hadir</button></div></div>`}</div>
       ${rows.length > 4 ? `<p class="dmore">+${rows.length - 4} lagi blok relief</p>` : ''}
       <p class="dfoot">${st.total} waktu relief bulan ini · ${need ? Math.round((st.total / need) * 100) : 100}% ada guru ganti</p>
@@ -117,18 +117,18 @@
     const toMin = (hm) => { const [h, mi] = String(hm).split(':').map(Number); return h * 60 + mi; };
     const rows = items.map((x) => {
       const live = day === today && toMin(x.start) <= nowMin && nowMin < toMin(x.end);
-      const right = x.kind === 'relief' ? '<span class="chip-s amber">Relief</span>' : x.absent ? '<span class="chip-s red">Cuti</span>' : live ? '<span class="chip-s green">Sekarang</span>' : (x.room ? `<span class="pill o">${esc(x.room)}</span>` : '');
-      const sub = x.kind === 'relief' ? `Ganti ${x.forTeacher ? x.forTeacher.name : '?'}${x.room ? ' · ' + x.room : ''}` : `${TT.periodLabel(s, x.p0, x.p1)}${x.p1 > x.p0 ? ' (berganda)' : ''}`;
+      const right = x.kind === 'relief' ? '<span class="chip-s amber">Relief</span>' : x.kind === 'program' ? '<span class="chip-s amber">Urus setia</span>' : x.cancelled ? '<span class="chip-s grey">Batal</span>' : x.crew ? '<span class="chip-s amber">Urus setia</span>' : x.absent ? '<span class="chip-s red">Cuti</span>' : live ? '<span class="chip-s green">Sekarang</span>' : (x.room ? `<span class="pill o">${esc(x.room)}</span>` : '');
+      const sub = x.kind === 'relief' ? `Ganti ${x.forTeacher ? x.forTeacher.name : '?'}${x.room ? ' · ' + x.room : ''}` : x.kind === 'program' ? `${x.start}-${x.end}` : x.cancelled ? `Program: ${x.cancelled}` : `${TT.periodLabel(s, x.p0, x.p1, x.k)}${x.p1 > x.p0 ? ' (berganda)' : ''}`;
       return `<div class="drow${x.kind === 'relief' ? ' rel' : ''}"><span class="t">${esc(x.start)}</span><div><b>${esc(x.subject ? x.subject.short : '?')} · ${esc(x.classes)}</b><small>${esc(sub)}</small></div><div class="r">${right}</div></div>`;
     });
     const up = [];
     for (let i = 1; i <= 7; i++) {
       const dd = TT.addDays(day, i);
       if (TT.dateToDay(s, dd) < 0) continue;
-      TT.teacherDay(s, t.id, dd).filter((x) => x.kind === 'relief').forEach((x) => up.push({ d: dd, x }));
+      TT.teacherDay(s, t.id, dd).filter((x) => x.kind === 'relief' && !x.ext).forEach((x) => up.push({ d: dd, x }));
     }
-    const nTeach = items.filter((x) => x.kind === 'kelas').reduce((a, x) => a + x.p1 - x.p0 + 1, 0);
-    const nRel = items.filter((x) => x.kind === 'relief').length;
+    const nTeach = items.filter((x) => x.kind === 'kelas' && !x.cancelled && !(x.lesson && x.lesson.prev)).reduce((a, x) => a + x.p1 - x.p0 + 1, 0);
+    const nRel = items.filter((x) => x.kind === 'relief' && !x.ext).length;
     return `<section class="card dark today"><div class="ch"><div><h2>${day === today ? 'Hari ini' : 'Hari persekolahan seterusnya'}</h2><small>${esc(TT.weekdayOf(day))}, ${TT.fmtDate(day)} · ${nTeach} waktu mengajar${nRel ? ` · ${nRel} relief` : ''}</small></div><button class="pill o" data-act="goto" data-p="jadualku">Jadual penuh</button></div>
       <div class="drows">${rows.join('') || '<div class="drow empty"><div><b>Tiada kelas pada hari ini</b><small>Semak jadual mingguan anda</small></div></div>'}</div>
       <div class="dsec"><div class="ch"><span class="cap">Relief minggu ini</span><button class="pill o" data-act="goto" data-p="reliefku">Relief saya</button></div>
@@ -139,13 +139,13 @@
     const s = S(), t = UI.meTeacher();
     if (!t) return UI.pickMe();
     const today = TT.todayISO(), day = s.placements.length ? TT.nextSchoolDay(s, today) : today;
-    const items = TT.teacherDay(s, t.id, day), rel = items.filter((x) => x.kind === 'relief');
+    const items = TT.teacherDay(s, t.id, day), rel = items.filter((x) => x.kind === 'relief' && !x.ext);
     const load = TT.teacherLoad(s).get(t.id) || 0;
     const [from, to] = UI.monthRange(today);
     const st = TT.reliefStats(s, from, to), mine = st.rows.find((r) => r.teacher.id === t.id) || { periods: 0 };
     const absDays = new Set(s.absences.filter((a) => a.teacherId === t.id && a.date >= from && a.date <= to).map((a) => a.date)).size;
     const classesTaught = new Set(s.lessons.filter((l) => l.teacherIds.includes(t.id)).flatMap((l) => l.classIds)).size;
-    const teachDay = items.filter((x) => x.kind === 'kelas').reduce((a, x) => a + x.p1 - x.p0 + 1, 0);
+    const teachDay = items.filter((x) => x.kind === 'kelas' && !x.cancelled && !(x.lesson && x.lesson.prev)).reduce((a, x) => a + x.p1 - x.p0 + 1, 0);
     const dayWord = day === today ? 'hari ini' : TT.weekdayOf(day);
     const sum = summaryCard({
       n: rel.length, ok: !rel.length, badge: rel.length ? `Relief ${dayWord}` : 'Tiada relief', greetName: t.name,

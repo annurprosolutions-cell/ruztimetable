@@ -26,6 +26,8 @@ test('soalan sebenar pengguna dijawab oleh entri yang betul', () => {
     ['bahasa cina dan bahasa arab berpairing quran tasmik dua guru serentak satu masa', 'kumpulan-serentak'],
     ['macam mana nak set perhimpunan hari isnin', 'perhimpunan'],
     ['boleh tak bukakan kunci untuk tapak pembentukan karakter dan aktiviti sekolah sebelum rehat, nak key in semua cikgu masuk kelas 15 min', 'pkm-kunci'],
+    ['cikgu yang mengajar sebelum PPK yang bertanggungjawab masuk PPK, bukan guru kelas', 'pkm-guru-sebelum'],
+    ['nak cancel kelas tertentu pada hari tertentu sebab ada ceramah kesihatan di dewan', 'program-kelas-batal'],
     ['saya sentiasa masuk dengan email sendiri, nak tukar akaun google sekolah', 'tukar-akaun'],
     ['waktu guru mengajar jadi berderet, macam mana nak elakkan', 'jana-berturut'],
     ['apa yang dimaksudkan dengan berganda?', 'berganda-apa'],

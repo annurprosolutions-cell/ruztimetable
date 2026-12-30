@@ -9,7 +9,7 @@
   TT.ARCHIVE_MONTHS = 12;
 
   TT.historyRange = (s) => {
-    const dates = s.absences.map((a) => a.date).concat(s.reliefs.map((r) => r.date)).filter(Boolean).sort();
+    const dates = s.absences.map((a) => a.date).concat(s.reliefs.map((r) => r.date), (s.programs || []).map((p) => p.date)).filter(Boolean).sort();
     return dates.length ? { from: dates[0], to: dates[dates.length - 1], count: s.absences.length + s.reliefs.length } : null;
   };
 
@@ -28,7 +28,8 @@
   // rekod sebelum `before` (tidak termasuk tarikh itu)
   TT.archivePick = (s, before) => ({
     absences: s.absences.filter((a) => a.date < before),
-    reliefs: s.reliefs.filter((r) => r.date < before)
+    reliefs: s.reliefs.filter((r) => r.date < before),
+    programs: (s.programs || []).filter((p) => p.date < before)
   });
 
   // tab untuk fail/Sheet arkib: Ringkasan (jumlah setiap guru), TidakHadir, Relief (format sama dengan Sheet utama)
@@ -43,10 +44,12 @@
       ['Rekod sebelum', TT.fmtDate(before)], ['Tidak hadir', picked.absences.length], ['Relief', picked.reliefs.length], [],
       ['Guru', 'Relief (waktu)', 'Sesi relief', 'Hari tidak hadir']]
       .concat([...per].map(([id, x]) => [tname(id) || id, x.relief, x.sesi, x.tidakHadir]).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))));
+    const progs = picked.programs || [];
     return {
       Ringkasan: sum,
       TidakHadir: [TT.ABSENCE_HEAD].concat(picked.absences.map((a) => TT.absenceRow(s, a, tname))),
-      Relief: [TT.RELIEF_HEAD].concat(picked.reliefs.map((r) => TT.reliefRow(s, r, tname)))
+      Relief: [TT.RELIEF_HEAD].concat(picked.reliefs.map((r) => TT.reliefRow(s, r, tname))),
+      ...(progs.length ? { Program: [TT.PROGRAM_HEAD].concat(progs.map((p) => TT.programRow(s, p, tname))) } : {})
     };
   };
 
@@ -54,6 +57,7 @@
     const n = { absences: s.absences.filter((a) => a.date < before).length, reliefs: s.reliefs.filter((r) => r.date < before).length };
     s.absences = s.absences.filter((a) => a.date >= before);
     s.reliefs = s.reliefs.filter((r) => r.date >= before);
+    s.programs = (s.programs || []).filter((p) => p.date >= before);
     return n;
   };
 

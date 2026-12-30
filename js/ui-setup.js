@@ -160,7 +160,7 @@
       <td><input data-chg="period" data-k="${k}" data-i="${i}" data-f="label" value="${esc(p.label)}" size="6"></td>
       <td><input type="time" data-chg="period" data-k="${k}" data-i="${i}" data-f="start" value="${p.start}"></td>
       <td><input type="time" data-chg="period" data-k="${k}" data-i="${i}" data-f="end" value="${p.end}"></td>
-      <td><select data-chg="period" data-k="${k}" data-i="${i}" data-f="type"><option value="lesson"${p.type === 'lesson' ? ' selected' : ''}>Waktu belajar</option><option value="act"${p.type === 'act' ? ' selected' : ''}>Aktiviti kelas (PKM)</option><option value="break"${p.type === 'break' ? ' selected' : ''}>Rehat</option></select></td>
+      <td><select data-chg="period" data-k="${k}" data-i="${i}" data-f="type"><option value="lesson"${p.type === 'lesson' ? ' selected' : ''}>Waktu belajar</option><option value="act"${p.type === 'act' ? ' selected' : ''}>Aktiviti kelas (PKM)</option><option value="break"${p.type === 'break' ? ' selected' : ''}>Rehat</option></select>${p.type === 'act' ? ` <select data-chg="period" data-k="${k}" data-i="${i}" data-f="duty" aria-label="Guru bertugas" title="Siapa guru bertugas pada waktu ini"><option value="">Guru bertugas: guru kelas</option><option value="prev"${p.duty === 'prev' ? ' selected' : ''}>Guru bertugas: guru waktu sebelumnya</option></select>` : ''}</td>
       <td class="acts"><button class="btn sm" data-act="periodMove" data-k="${k}" data-i="${i}" data-dir="-1" title="Naik">↑</button><button class="btn sm" data-act="periodMove" data-k="${k}" data-i="${i}" data-dir="1" title="Turun">↓</button><button class="btn sm danger" data-act="periodDel" data-k="${k}" data-i="${i}">Padam</button></td></tr>`).join('');
     const ncls = multi ? s.classes.filter((c) => TT.classSetIdx(s, c) === k).length : s.classes.length;
     const title = multi ? `<input class="setname" data-chg="setName" data-k="${k}" value="${esc(st.name)}" aria-label="Nama set"> <small>${ncls} kelas</small>` : 'Waktu dan rehat';
@@ -168,7 +168,7 @@
         <div class="row tight"><button class="pill" data-act="periodGen" data-k="${k}">Jana pantas</button>${multi && k ? `<button class="pill" data-act="setDel" data-k="${k}">Padam set</button>` : ''}</div></div>
       <div class="tablewrap"><table class="tbl"><thead><tr><th>Label</th><th>Mula</th><th>Tamat</th><th>Jenis</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="row"><button class="btn" data-act="periodAdd" data-k="${k}" data-type="lesson">+ Waktu belajar</button><button class="btn" data-act="periodAdd" data-k="${k}" data-type="break">+ Rehat</button><button class="btn" data-act="actAdd" data-k="${k}" title="15 minit sebelum rehat pertama, guru kelas bertugas">+ Aktiviti kelas (PKM)</button></div>
-      ${setPeriodsArr(k).some((p) => p.type === 'act') ? '<p class="hint">Aktiviti kelas (contoh PKM) bukan subjek dan bukan rehat: penjana tidak meletak pelajaran pada waktu itu, guru kelas (atau guru bertugas yang dipilih dalam borang kelas) masuk setiap hari, dan relief dicadangkan bila guru itu tidak hadir.</p>' : ''}
+      ${setPeriodsArr(k).some((p) => p.type === 'act') ? '<p class="hint">Aktiviti kelas (contoh PKM) bukan subjek dan bukan rehat: penjana tidak meletak pelajaran pada waktu itu, dan relief dicadangkan bila guru bertugas tidak hadir.<br><b>Guru kelas</b>: guru kelas (atau guru yang dipilih dalam borang kelas) masuk setiap hari. <b>Guru waktu sebelumnya</b>: guru yang mengajar tepat sebelum waktu itu terus bertugas, jadi gurunya ikut jadual setiap hari dan berubah sendiri bila jadual dijana semula atau dialih.</p>' : ''}
       ${TT.perDay(s) ? dayTimeEditor(k) : ''}
       <h3 class="sub">Bilangan waktu setiap hari</h3><p class="hint">Contoh: Jumaat lebih pendek, atau Tahap 1 balik lebih awal pada hari tertentu. Waktu selepas had ini tidak digunakan.</p>
       <div class="row">${days.map((d, i) => `<label class="fld sm"><span>${d.name}${slots.length ? ` <small>(${(slots[TT.dayLimits(s, k)[i] - 1] || { end: '-' }).end})</small>` : ''}</span><input type="number" min="0" max="${slots.length}" data-chg="dayLimit" data-k="${k}" data-i="${i}" value="${TT.dayLimits(s, k)[i]}"></label>`).join('')}</div></section>`;
@@ -395,13 +395,27 @@
   changes.prefName = (el) => { UI.prefs.name = el.value.trim(); UI.savePrefs(); UI.render(); };
   changes.period = (el) => {
     const s = S(), k = +el.dataset.k || 0, before = TT.slots(s, k).length;
-    const p = setPeriodsArr(k)[+el.dataset.i]; p[el.dataset.f] = el.value;
+    const p = setPeriodsArr(k)[+el.dataset.i], idx = setPeriodsArr(k).slice(0, +el.dataset.i).filter((x) => x.type !== 'break').length;
+    // waktu belajar -> aktiviti: sekolah mungkin sudah buat "subjek" sendiri untuk waktu ini (cth PPK Isnin, PPK Selasa)
+    const left = el.dataset.f === 'type' && el.value === 'act' && p.type === 'lesson' ? TT.actLeftovers(s, k, idx) : null;
+    p[el.dataset.f] = el.value;
+    if (el.dataset.f === 'duty' && !el.value) delete p.duty;
+    const follow = !!left && left.cells > 0 && left.match / left.cells >= 0.8;
+    if (follow) p.duty = 'prev';
     if (p.type === 'break' && !p.label) p.label = 'Rehat';
     if (p.type === 'act' && (!p.label || /^\d+$/.test(p.label) || /^rehat$/i.test(p.label))) p.label = TT.ACT_LABEL;
     // bilangan slot berubah (rehat <-> aktiviti): hari yang penuh ikut sama
     const after = TT.slots(s, k).length;
     if (after !== before) { const lim = setLimitsArr(k) || []; setLimitsPut(k, TT.days(s).map((_, i) => (lim[i] == null || lim[i] >= before ? after : Math.min(lim[i], after)))); }
     UI.commit();
+    if (left && left.lessonIds.length) {
+      UI.confirm(`${left.lessonIds.length} pelajaran sedia ada hanya berada pada waktu ini, dan tidak diperlukan lagi kerana waktu ini kini aktiviti kelas.${follow ? ` Guru bertugas ditetapkan kepada "guru waktu sebelumnya" kerana itu susunan asal (${left.match}/${left.cells} petak).` : ''} Buang pelajaran itu${left.subjectIds.length ? ` dan ${left.subjectIds.length} subjeknya` : ''}? Jika tidak, ia masuk senarai "Belum diletak".`, () => {
+        const L = new Set(left.lessonIds), J = new Set(left.subjectIds);
+        s.lessons = s.lessons.filter((l) => !L.has(l.id)); s.subjects = s.subjects.filter((x) => !J.has(x.id));
+        s.teachers.forEach((t) => { t.subjectIds = t.subjectIds.filter((x) => !J.has(x)); });
+        UI.commit(); UI.toast(`${L.size} pelajaran dibuang.`);
+      }, 'Buang');
+    }
   };
   actions.actAdd = (el) => {
     const k = +el.dataset.k || 0;
@@ -589,7 +603,7 @@
         fields: [{ key: 'name', label: 'Nama kelas', required: true, hint: 'Contoh 1 Amanah' }, { key: 'level', label: 'Tingkatan / tahun' },
           { key: 'homeroomId', label: 'Guru kelas', type: 'select', options: [{ v: '', t: '(tiada)' }].concat(opts(s.teachers, (t) => t.name)) }]
           .concat(TT.multiTime(s) ? [{ key: 'timeSet', label: 'Set waktu', type: 'select', options: TT.timeSetList(s).map((x) => ({ v: x.id, t: x.name })) }] : [])
-          .concat(actLabels(s).length ? [{ key: 'actTeacherId', label: `Guru bertugas ${actLabels(s).join(' / ')}`, type: 'select', hint: 'Lalai: guru kelas. Pilih guru lain jika aktiviti ini dikendalikan oleh guru lain.', options: [{ v: '', t: 'Ikut guru kelas' }].concat(opts(s.teachers, (t) => t.name)) }] : []),
+          .concat(actLabels(s).length ? [{ key: 'actTeacherId', label: `Guru bertugas ${actLabels(s).join(' / ')}`, type: 'select', hint: TT.prevDuty(s) ? 'Mod "guru waktu sebelumnya" digunakan: guru di sini hanya masuk jika waktu sebelumnya kosong.' : 'Lalai: guru kelas. Pilih guru lain jika aktiviti ini dikendalikan oleh guru lain.', options: [{ v: '', t: 'Ikut guru kelas' }].concat(opts(s.teachers, (t) => t.name)) }] : []),
         onSave: (v) => { const o = c || { id: TT.uid('c'), timeSet: '' }; Object.assign(o, v, { homeroomId: v.homeroomId || null, actTeacherId: v.actTeacherId || '' }); if (!c) s.classes.push(o); }
       });
     },
@@ -608,13 +622,14 @@
       if (TT.groupsOf(l)) { groupDialog(l.id); return; }
       UI.openForm({
         title: 'Edit pelajaran', wide: true,
-        values: { subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, perWeek: l.perWeek, doubles: l.doubles, roomId: l.roomId || '' },
+        values: { subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, perWeek: l.perWeek, doubles: l.doubles, roomId: l.roomId || '', dutyTeacherId: TT.dutyTeacherOf(l) || '' },
         fields: [
           { key: 'subjectId', label: 'Subjek', type: 'select', options: opts(s.subjects.filter((x) => !TT.isAct(x)), (x) => x.name) },
           { key: 'classIds', label: 'Kelas (lebih daripada satu = gabungan serentak)', type: 'multi', options: opts(s.classes, (c) => c.name) },
           { key: 'teacherIds', label: 'Guru (lebih daripada satu = mengajar serentak)', type: 'multi', options: opts(s.teachers, (t) => t.name) },
           { key: 'perWeek', label: 'Waktu seminggu', type: 'number', min: 1, max: 20, required: true }, { key: 'doubles', label: 'Daripadanya berapa pasang waktu berganda', type: 'number', min: 0, max: 10 },
           { key: 'roomId', label: 'Bilik', type: 'select', options: [{ v: '', t: '(tiada)' }].concat(opts(s.rooms, (r) => r.name)) },
+          ...(TT.prevDuty(s) && l.teacherIds.length > 1 ? [{ key: 'dutyTeacherId', label: `Guru yang terus bertugas ${actLabels(s).join(' / ')} selepas waktu ini`, type: 'select', options: opts(s.teachers.filter((t) => l.teacherIds.includes(t.id)), (t) => t.name) }] : []),
           { key: 'toGroup', label: 'Tukar kepada pelajaran berkumpulan (tambah kumpulan subjek lain serentak)', type: 'checkbox' }
         ],
         onSave: (v) => {
@@ -641,7 +656,7 @@
     if (!s.subjects.filter((x) => !TT.isAct(x)).length || !s.classes.length || !s.teachers.length) { UI.toast('Isi dahulu subjek, kelas dan guru.', 'err'); return; }
     const first = s.subjects.find((x) => !TT.isAct(x)).id;
     UI._gl = l
-      ? { id: l.id, classIds: l.classIds.slice(), perWeek: l.perWeek, doubles: l.doubles || 0, roomId: l.roomId || '', groups: (TT.groupsOf(l) || [{ subjectId: l.subjectId, teacherIds: l.teacherIds }]).map((g) => ({ subjectId: g.subjectId, teacherIds: g.teacherIds.slice() })) }
+      ? { id: l.id, classIds: l.classIds.slice(), perWeek: l.perWeek, doubles: l.doubles || 0, roomId: l.roomId || '', duty: l.dutyTeacherId || '', groups: (TT.groupsOf(l) || [{ subjectId: l.subjectId, teacherIds: l.teacherIds }]).map((g) => ({ subjectId: g.subjectId, teacherIds: g.teacherIds.slice() })) }
       : { id: '', classIds: [], perWeek: 3, doubles: 0, roomId: '', groups: [{ subjectId: first, teacherIds: [] }, { subjectId: s.subjects.filter((x) => !TT.isAct(x))[1] ? s.subjects.filter((x) => !TT.isAct(x))[1].id : first, teacherIds: [] }] };
     groupRender();
   }
@@ -655,11 +670,13 @@
       ${g.groups.map((x, i) => `<section class="card sub"><div class="ch"><h3>Kumpulan ${i + 1}</h3>${g.groups.length > 2 ? `<button class="btn sm danger" data-act="glDel" data-i="${i}">Buang</button>` : ''}</div>
         <label class="fld"><span>Subjek</span><select data-chg="glSubj" data-i="${i}">${UI.optHtml(subs, x.subjectId)}</select></label>
         <div class="fld"><span>Guru kumpulan ini (boleh lebih daripada seorang)</span><div class="multi">${s.teachers.map((t) => `<label class="chk"><input type="checkbox" data-chg="glTeach" data-i="${i}" value="${esc(t.id)}"${x.teacherIds.includes(t.id) ? ' checked' : ''}>${esc(t.name)}</label>`).join('')}</div></div></section>`).join('')}
+      ${TT.prevDuty(s) ? `<label class="fld"><span>Guru yang terus bertugas ${esc(actLabels(s).join(' / '))} selepas waktu ini</span><select data-chg="glDuty"><option value="">Guru pertama</option>${UI.optHtml(opts(s.teachers.filter((t) => g.groups.some((x) => x.teacherIds.includes(t.id)) || t.id === g.duty), (t) => t.name), g.duty)}</select></label>` : ''}
       <div class="row"><button class="btn" data-act="glAdd">+ Tambah kumpulan</button></div><div id="formErr" class="err"></div>`;
     UI.modalOpen(g.id ? 'Edit pelajaran berkumpulan' : 'Pelajaran berkumpulan', body, '<button class="btn" data-act="modalClose">Batal</button><button class="btn primary" data-act="glSave">Simpan</button>', true);
   }
   changes.glClass = (el) => { const g = G(); g.classIds = el.checked ? [...new Set([...g.classIds, el.value])] : g.classIds.filter((x) => x !== el.value); };
   changes.glNum = (el) => { G()[el.dataset.k] = Math.max(0, num(el.value, 0)); };
+  changes.glDuty = (el) => { G().duty = el.value; };
   changes.glRoom = (el) => { G().roomId = el.value; };
   changes.glSubj = (el) => { G().groups[+el.dataset.i].subjectId = el.value; };
   changes.glTeach = (el) => { const x = G().groups[+el.dataset.i]; x.teacherIds = el.checked ? [...new Set([...x.teacherIds, el.value])] : x.teacherIds.filter((t) => t !== el.value); };
@@ -677,6 +694,7 @@
     const all = g.groups.flatMap((x) => x.teacherIds); if (new Set(all).size !== all.length) return fail('Seorang guru tidak boleh berada dalam dua kumpulan serentak.');
     const groups = g.groups.map((x, i) => ({ id: 'g' + (i + 1), subjectId: x.subjectId, teacherIds: x.teacherIds.slice() }));
     const data = { classIds: g.classIds.slice(), perWeek: g.perWeek, doubles: g.doubles, roomId: g.roomId || null, groups, subjectId: groups[0].subjectId, teacherIds: [...new Set(all)] };
+    if (g.duty || g.id) data.dutyTeacherId = g.duty || '';
     if (g.id) Object.assign(s.lessons.find((x) => x.id === g.id), data); else s.lessons.push(Object.assign({ id: TT.uid('l') }, data));
     UI._gl = null; UI.modalClose(); UI.dataTab = 'pelajaran'; UI.commit();
   };
@@ -730,8 +748,8 @@
     const { kind, id } = el.dataset, s = S();
     const arr = { guru: 'teachers', subjek: 'subjects', kelas: 'classes', bilik: 'rooms', pelajaran: 'lessons' }[kind];
     const used = kind === 'subjek' ? s.lessons.filter((l) => l.subjectId === id || (l.groups || []).some((g) => g.subjectId === id)).length
-      : kind === 'guru' ? s.lessons.filter((l) => l.teacherIds.includes(id)).length
-        : kind === 'kelas' ? s.lessons.filter((l) => l.classIds.includes(id)).length
+      : kind === 'guru' ? s.lessons.filter((l) => !TT.isAct(l) && l.teacherIds.includes(id)).length
+        : kind === 'kelas' ? s.lessons.filter((l) => !TT.isAct(l) && l.classIds.includes(id)).length
           : kind === 'bilik' ? s.lessons.filter((l) => l.roomId === id).length : 0;
     const msg = used ? `Item ini dipakai dalam ${used} pelajaran. Padam akan membuang rujukan itu (pelajaran tanpa kelas atau guru perlu dibetulkan). Teruskan?` : 'Padam item ini?';
     UI.confirm(msg, () => {

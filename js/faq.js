@@ -153,7 +153,7 @@
   "id": "pkm-guru",
   "topic": "Tetapan",
   "q": "Siapa guru yang masuk PKM, dan boleh tukar?",
-  "a": "Secara lalai guru kelas. Untuk tukar, Data > Kelas > Edit, pilih \"Guru bertugas PKM\". Guru bertugas dikira sibuk pada waktu PKM, jadi tidak dijadualkan mengajar kelas lain serentak. PKM tidak dikira dalam beban mengajar mingguan, tetapi dikira untuk had waktu sehari. Bila guru bertugas tidak hadir, Relief harian menunjukkan keperluan PKM untuk kelas itu.",
+  "a": "Secara lalai guru kelas. Untuk tukar, Data > Kelas > Edit, pilih \"Guru bertugas PKM\". Jika sekolah anda tetapkan guru yang mengajar tepat sebelum PKM terus bertugas, pilih \"Guru bertugas: guru waktu sebelumnya\" pada baris itu di Tetapan > Waktu & rehat. Guru bertugas dikira sibuk pada waktu PKM, jadi tidak dijadualkan mengajar kelas lain serentak. PKM tidak dikira dalam beban mengajar mingguan, tetapi dikira untuk had waktu sehari. Bila guru bertugas tidak hadir, Relief harian menunjukkan keperluan PKM untuk kelas itu.",
   "tags": "pkm guru bertugas guru kelas tukar guru pembentukan karakter relief pkm beban",
   "link": "#tetapan",
   "guru": false
@@ -162,9 +162,27 @@
   "id": "pkm-kunci",
   "topic": "Tetapan",
   "q": "Petak PKM atau pembentukan karakter berkunci. Macam mana nak masukkan nama guru?",
-  "a": "Petak itu memang dikunci supaya masanya tidak berubah, jadi guru tidak dipilih pada petak. Pergi ke Data > Kelas > Edit, kemudian pilih \"Guru bertugas\". Jika tidak dipilih, guru kelas digunakan. Buat untuk setiap kelas. Seorang guru bertugas untuk semua hari; guru berlainan ikut hari belum disokong. Jika baris itu dibuat sebagai Rehat, ia tidak boleh ada guru: tukar Jenis baris itu kepada \"Aktiviti kelas (PKM)\" di Tetapan > Waktu & rehat, kemudian jana semula jadual.",
+  "a": "Petak itu memang dikunci supaya masanya tidak berubah, jadi guru tidak dipilih pada petak. Pergi ke Data > Kelas > Edit, kemudian pilih \"Guru bertugas\". Jika tidak dipilih, guru kelas digunakan. Buat untuk setiap kelas. Dengan cara ini guru yang sama bertugas setiap hari. Jika guru berbeza ikut hari kerana guru yang mengajar sebelum itu terus bertugas, pilih \"Guru bertugas: guru waktu sebelumnya\" pada baris itu di Tetapan > Waktu & rehat: gurunya diisi sendiri ikut jadual. Jika baris itu dibuat sebagai Rehat, ia tidak boleh ada guru: tukar Jenis baris itu kepada \"Aktiviti kelas (PKM)\" di Tetapan > Waktu & rehat, kemudian jana semula jadual.",
   "tags": "buka kunci tapak petak pembentukan karakter aktiviti sekolah sebelum rehat key in guru masuk kelas 15 min tak boleh klik edit pkm unlock",
   "link": "#tetapan",
+  "guru": false
+ },
+ {
+  "id": "pkm-guru-sebelum",
+  "topic": "Tetapan",
+  "q": "Sekolah kami, guru yang mengajar sebelum PPK/PKM yang terus bertugas. Boleh automatik?",
+  "a": "Boleh. Tetapan > Waktu & rehat, pada baris PPK/PKM pilih Jenis \"Aktiviti kelas (PKM)\", kemudian \"Guru bertugas: guru waktu sebelumnya\". Guru bertugas diambil daripada pelajaran tepat sebelum waktu itu, jadi berbeza setiap hari dan berubah sendiri bila jadual dijana semula atau dialih. Penjana memastikan guru itu tidak mengajar kelas lain pada masa itu. Bila guru itu tidak hadir, guru ganti waktu sebelumnya terus mengambil PPK. Jika waktu sebelumnya ada beberapa guru, guru pertama dipilih; boleh ditukar di Data > Pelajaran > Edit. Jika anda pernah buat subjek PPK sendiri, app menawarkan untuk membuangnya bila jenis baris ditukar.",
+  "tags": "ppk pkm guru sebelum guru waktu sebelumnya mengajar sebelum bertanggungjawab automatik ikut hari guru berlainan setiap hari pembentukan karakter relief",
+  "link": "#tetapan",
+  "guru": false
+ },
+ {
+  "id": "program-kelas-batal",
+  "topic": "Relief",
+  "q": "Ada program atau ceramah di dewan, macam mana nak batalkan kelas tertentu pada hari itu sahaja?",
+  "a": "Relief > Harian > \"Program / kelas batal\". Isi nama program, tarikh, sepanjang hari atau masa tertentu, kelas terlibat (boleh pilih ikut tahun) dan guru urus setia. Kelas terlibat tidak perlu relief, dan guru yang lapang boleh dicadangkan sebagai guru ganti kelas lain. Urus setia tidak dicadangkan, dan kelas mereka yang masih berjalan muncul dalam keperluan relief. Jadual asal tidak berubah; hari lain kekal seperti biasa. Program turut muncul dalam mesej WhatsApp dan paparan guru.",
+  "tags": "program ceramah kesihatan dewan batal kelas cancel kelas hari tertentu urus setia sukan lawatan peperiksaan guru lapang relief audio",
+  "link": "#relief",
   "guru": false
  },
  {

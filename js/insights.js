@@ -45,7 +45,7 @@
       else other += n.periods.length;
     }
     const absent = s.absences.filter((a) => a.date === iso);
-    return { needs, periods, assigned, other, open, absent, status: !absent.length ? 'none' : open ? 'pending' : 'done' };
+    return { needs, periods, assigned, other, open, absent, programs: TT.programsOn(s, iso), status: !absent.length && !needs.length ? 'none' : open ? 'pending' : 'done' };
   };
 
   // waktu relief yang diagih setiap hari dalam bulan (semua guru, atau seorang guru)
@@ -63,15 +63,21 @@
   // k = set waktu item itu (kelas Tahap 1 dan Tahap 2 boleh berlainan masa)
   TT.teacherDay = (s, tid, iso) => {
     const day = TT.dateToDay(s, iso); if (day < 0) return [];
-    const m = TT.maps(s), tm = TT.timeModel(s), out = [];
+    const m = TT.maps(s), tm = TT.timeModel(s), out = [], prog = TT.dayPrograms(s, iso, tm);
     for (const pl of s.placements) {
       if (pl.day !== day) continue;
       const l = m.lesson.get(pl.lessonId);
       if (!l || !l.teacherIds.includes(tid)) continue;
       const k = TT.lessonSetIdx(s, l, m.cls);
-      out.push({
-        kind: 'kelas', k, p0: pl.start, p1: pl.start + pl.len - 1, lesson: l, subject: TT.lessonView(s, l, m, 'teacher', tid).sub,
-        classes: TT.classNames(s, l.classIds), room: (m.room.get(l.roomId) || {}).name || '', absent: !!TT.absentAt(s, iso, tid, pl.start, k, tm)
+      // waktu yang batal kerana program dipisahkan daripada waktu yang masih berjalan
+      const runs = [];
+      for (let p = pl.start; p < pl.start + pl.len; p++) {
+        const c = prog.cancelled(l, k, p), last = runs[runs.length - 1];
+        if (last && last.c === c) last.p1 = p; else runs.push({ p0: p, p1: p, c });
+      }
+      for (const u of runs) out.push({
+        kind: 'kelas', k, p0: u.p0, p1: u.p1, cancelled: u.c ? u.c.name : '', crew: (prog.crew(tid, k, u.p0) || {}).name || '', lesson: l, subject: TT.lessonView(s, l, m, 'teacher', tid).sub,
+        classes: TT.classNames(s, l.classIds), room: (m.room.get(l.roomId) || {}).name || '', absent: !!TT.absentAt(s, iso, tid, u.p0, k, tm)
       });
     }
     const valid = new Set(TT.reliefNeeds(s, iso).map((n) => TT.reliefRecord(s, n)).filter(Boolean));
@@ -82,8 +88,16 @@
         kind: 'relief', k: TT.setOfClasses(s, r.classIds), p0: r.periods[0], p1: r.periods[r.periods.length - 1], lesson: l, subject: m.subject.get(r.subjectId) || (l && m.subject.get(l.subjectId)),
         classes: TT.classNames(s, r.classIds), room: (l && (m.room.get(l.roomId) || {}).name) || '', forTeacher: m.teacher.get(r.absentTeacherId) || null
       });
+      // aktiviti yang diambil sekali selepas waktu itu: baris sendiri, tetapi bukan tugas berasingan (ext)
+      TT.reliefTail(s, r, tm, { lesson: m.lesson, prog }).forEach((p) => {
+        const act = s.lessons.find((x) => x.prev && x.actSlot === p && x.actDay === day && x.classIds.some((c) => r.classIds.includes(c)));
+        out.push({ kind: 'relief', ext: true, k: TT.setOfClasses(s, r.classIds), p0: p, p1: p, lesson: act || l, subject: act ? m.subject.get(act.subjectId) : null,
+          classes: TT.classNames(s, r.classIds), room: '', forTeacher: m.teacher.get(r.absentTeacherId) || null });
+      });
     }
     out.forEach((x) => { const sl = tm.sets[x.k].daySlots[day] || tm.sets[x.k].slots; x.start = sl[x.p0] ? sl[x.p0].start : ''; x.end = sl[x.p1] ? sl[x.p1].end : ''; });
+    const ds = tm.sets[0].daySlots[day] || [];
+    prog.list.filter((p) => p.teacherIds.includes(tid)).forEach((p) => out.push({ kind: 'program', k: 0, p0: -1, p1: -1, subject: { short: p.name, name: p.name }, classes: TT.programClasses(s, p), room: '', start: p.from || (ds[0] || {}).start || '', end: p.to || (ds[ds.length - 1] || {}).end || '' }));
     out.sort((a, b) => (tm.multi || TT.perDay(s) ? a.start.localeCompare(b.start) : 0) || a.p0 - b.p0);
     return out;
   };
@@ -156,14 +170,14 @@
         items.push({
           sev: dueSev(s, iso, d),
           title: `${r.open} waktu relief ${i === 0 ? 'hari ini' : `${TT.weekdayOf(d)} ${TT.shortDate(d)}`} belum diagih`,
-          when: `${r.absent.length} guru tidak hadir`, btn: 'Agih', go: { page: 'relief', date: d }
+          when: `${r.absent.length} guru tidak hadir${r.programs.length ? ` · ${r.programs.map((p) => p.name).join(', ')}` : ''}`, btn: 'Agih', go: { page: 'relief', date: d }
         });
       }
     }
     const load = TT.teacherLoad(s);
     const over = s.teachers.filter((t) => t.maxPerWeek && (load.get(t.id) || 0) > t.maxPerWeek);
     if (over.length) items.push({ sev: 'amaran', title: over.length === 1 ? `${over[0].name} melebihi had waktu seminggu` : `${over.length} guru melebihi had waktu seminggu`, when: 'Beban guru', btn: 'Lihat', go: { page: 'laporan' } });
-    const noT = s.lessons.filter((l) => !l.teacherIds.length).length;
+    const noT = s.lessons.filter((l) => !l.teacherIds.length && !l.prev).length;
     if (noT) items.push({ sev: 'amaran', title: `${noT} pelajaran tiada guru`, when: 'Data pelajaran', btn: 'Betulkan', go: { page: 'data', tab: 'pelajaran' } });
     if (TT.archiveDue && TT.archiveDue(s, iso)) items.push({ sev: 'info', title: 'Sejarah relief melebihi 12 bulan', when: 'Arkib supaya app kekal laju', btn: 'Arkib', go: { act: 'archiveOpen' } });
     if (!env.sheetLinked) {
@@ -183,7 +197,7 @@
       const d = TT.addDays(iso, i);
       if (TT.dateToDay(s, d) < 0) continue;
       const when = d === iso ? 'Hari ini' : `${TT.weekdayOf(d)} ${TT.shortDate(d)}`;
-      TT.teacherDay(s, tid, d).filter((x) => x.kind === 'relief').forEach((x) => items.push({
+      TT.teacherDay(s, tid, d).filter((x) => x.kind === 'relief' && !x.ext).forEach((x) => items.push({
         sev: dueSev(s, iso, d),
         title: `Relief ${x.subject ? x.subject.short + ' ' : ''}${x.classes}, ${TT.periodLabel(s, x.p0, x.p1, x.k).toLowerCase()}`,
         when: `${when} · ${x.start}${x.forTeacher ? ' · ganti ' + x.forTeacher.name : ''}`, btn: 'Slip', go: { act: 'mySlip', date: d }

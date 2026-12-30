@@ -38,7 +38,7 @@
       // dikesan bertindih ikut masa sebenar. Satu set: atom = waktu, jadi tingkah laku sama seperti asal.
       const tm = this.tm = TT.timeModel(state);
       this.D = tm.D; this.A = tm.A;
-      this.sets = tm.sets.map((st) => ({ P: st.slots.length, limit: st.limit, open: st.open, brk: st.slots.map((x) => x.breakBefore), act: st.slots.map((x) => !!x.act), half: Math.ceil(st.slots.length / 2) }));
+      this.sets = tm.sets.map((st) => ({ P: st.slots.length, limit: st.limit, open: st.open, brk: st.slots.map((x) => x.breakBefore), act: st.slots.map((x) => !!x.act), prev: st.slots.map((x) => !!x.prev), half: Math.ceil(st.slots.length / 2) }));
       this.P = Math.max(1, ...this.sets.map((x) => x.P));
       this.span = tm.span; this.aLim = tm.aLim; this.aw = tm.aw; this.abrk = tm.abrk;
       this.awPre = [0]; for (let a = 0; a < this.A; a++) this.awPre.push(this.awPre[a] + (this.aw[a] || 0));
@@ -83,11 +83,14 @@
         if (!cs.length) continue;
         // pelajaran gabungan merentas set waktu tidak boleh diletak (lihat precheck)
         if (cs.some((c) => this.cSet[c] !== this.lSet[li])) { this.invalid.push({ unit: u.id, lessonId: u.lessonId, reason: 'kelas gabungan menggunakan set waktu berlainan' }); continue; }
-        const ts = l.teacherIds.map((t) => this.tIdx.get(t)).filter((x) => x != null);
+        // aktiviti mod "guru waktu sebelumnya": tiada guru sendiri; guru pelajaran sebelumnya ditanda sibuk oleh pelajaran itu (dt)
+        const ts = l.prev ? [] : l.teacherIds.map((t) => this.tIdx.get(t)).filter((x) => x != null);
+        const dt = TT.dutyTeacherOf ? TT.dutyTeacherOf(l) : null;
         this.units.push({
           i: this.units.length, id: u.id, li, lessonId: u.lessonId, len: u.len, k: this.lSet[li],
           cs, ts, r: l.roomId && this.rIdx.has(l.roomId) ? this.rIdx.get(l.roomId) : -1,
-          heavy: heavy.get(l.subjectId) || false, day: -1, start: -1, locked: false, act: TT.isAct ? TT.isAct(l) : false, actSlot: l.actSlot,
+          heavy: heavy.get(l.subjectId) || false, day: -1, start: -1, locked: false, act: TT.isAct ? TT.isAct(l) : false, actSlot: l.actSlot, actDay: l.actDay,
+          dt: dt != null && this.sets[this.lSet[li]].prev.some(Boolean) && this.tIdx.has(dt) ? this.tIdx.get(dt) : -1,
           rules: TT.lessonRules ? TT.lessonRules(state, l) : [],
           load: Math.max(0, ...l.teacherIds.map((t) => tLoad.get(t) || 0))
         });
@@ -123,6 +126,14 @@
       return [f[0], l[1]];
     }
 
+    // atom [a0, a1) aktiviti selepas unit ini yang guru dt terus bertugas; null jika tiada
+    _duty(u, s, d) {
+      if (u.dt < 0) return null;
+      const st = this.sets[u.k]; let p = s + u.len; const p0 = p;
+      while (p < st.P && st.prev[p] && st.open[d][p]) p++;
+      return p > p0 ? [this.span[u.k][d][p0][0], this.span[u.k][d][p - 1][1]] : null;
+    }
+
     _difficulty(u) {
       let blocked = 0;
       const n = this.D * this.A;
@@ -138,6 +149,8 @@
         for (const t of u.ts) this.tOcc[(t * D + d) * A + a] = v;
         if (u.r >= 0) this.rOcc[(u.r * D + d) * A + a] = v;
       }
+      const du = this._duty(u, s, d);
+      if (du) for (let a = du[0]; a < du[1]; a++) this.tOcc[(u.dt * D + d) * A + a] = v;
     }
 
     place(u, d, s) {
@@ -162,7 +175,7 @@
       for (let k = 0; k < u.len; k++) if (!st.open[d][s + k]) return false; // waktu tiada kelas hari itu
       for (let k = 1; k < u.len; k++) if (st.brk[s + k]) return false;
       // slot aktiviti kelas (PKM) hanya untuk aktiviti itu; aktiviti hanya pada slotnya
-      if (u.act) { if (s !== u.actSlot) return false; } else for (let k = 0; k < u.len; k++) if (st.act[s + k]) return false;
+      if (u.act) { if (s !== u.actSlot || (u.actDay != null && d !== u.actDay)) return false; } else for (let k = 0; k < u.len; k++) if (st.act[s + k]) return false;
       // peraturan hari/waktu subjek (contoh PJ hanya petak 1-2, kecuali Isnin)
       for (const r of u.rules) if (!TT.ruleAllows(r, d, s, u.len)) return false;
       const own = u.day === d ? u.len : 0;
@@ -171,6 +184,8 @@
         for (let a = a0; a < a1; a++) if (this.tBlock[(t * D + d) * A + a]) return false;
         if (!noCap && this.tDay[t * D + d] - own + u.len > this.tMax[t]) return false;
       }
+      const du = this._duty(u, s, d);
+      if (du) for (let a = du[0]; a < du[1]; a++) if (this.tBlock[(u.dt * D + d) * A + a]) return false;
       const maxDay = this.lMaxDay[u.li] + (this.relax ? 1 : 0);
       if (this.lPer[u.li * D + d] - own + u.len > maxDay) return false;
       return true;
@@ -190,6 +205,8 @@
         for (const t of u.ts) if (!hit(this.tOcc[(t * D + d) * A + a])) return null;
         if (u.r >= 0 && !hit(this.rOcc[(u.r * D + d) * A + a])) return null;
       }
+      const du = this._duty(u, s, d);
+      if (du) for (let a = du[0]; a < du[1]; a++) if (!hit(this.tOcc[(u.dt * D + d) * A + a])) return null;
       return out;
     }
 
