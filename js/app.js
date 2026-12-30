@@ -184,16 +184,15 @@
     const url = UI.cfg.licenseUrl;
     if (!url) { fail('Pautan tidak dapat dibuka', 'Pautan sekolah memerlukan pelayan lesen.'); return; }
     $('app').innerHTML = '<div class="gate"><div class="gate-card"><p class="gbusy"><i class="spin"></i>Membuka jadual sekolah...</p></div></div>';
-    TT.fetchSlug(url, slug, (u, i) => fetch(u, i)).then((r) => bootRest(r.gid), (e) => {
+    TT.fetchSlug(url, slug, (u, i) => fetch(u, i)).then((r) => bootRest(r.gid, slug), (e) => {
       if (!e.status && UI.guruSrc()) { bootRest(UI.guruSrc()); return; } // luar talian
-      if (e.reason === 'lesen-tamat') fail('Lesen sekolah telah tamat', 'Minta pentadbir jadual memperbaharui langganan.');
-      else if (e.status === 404) fail('Sekolah tidak dijumpai', 'Semak pautan, atau minta pautan baharu daripada pentadbir jadual.');
-      else fail('Tidak dapat menghubungi pelayan', 'Semak sambungan internet dan cuba lagi.');
+      fail(...TT.slugOpenError(e));
     });
   }
 
-  function bootRest(g) {
+  function bootRest(g, slug) {
     if (g && UI.guruSrc() !== g) { UI.prefs.guru = { src: g }; if (UI.prefs.session && UI.prefs.session.role === 'guru') UI.prefs.me = null; }
+    if (g && slug) UI.prefs.guru.slug = slug;
     const ses = UI.prefs.session, live = TT.sessionValid(ses, Date.now());
     if (!live) UI.prefs.session = null;
     if (live && ses.role === 'guru') { UI.prefs.role = 'guru'; UI.useGuruState(); } else UI.state = UI.load();

@@ -30,10 +30,20 @@
     g.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
     return c.toDataURL('image/png');
   }
+  // alamat yang dibuka oleh ikon di skrin utama: pautan sekolah untuk guru (iPhone menyimpan data app berasingan daripada Safari,
+  // jadi ikon yang membuka "/" tidak kenal sekolahnya), laman utama untuk pentadbir
+  P.startPath = () => {
+    const ses = UI.prefs.session, g = UI.prefs.guru;
+    if (ses && ses.role === 'admin') return '/';
+    const slug = TT.slugFromPath(location.pathname), id = TT.guruIdFrom(location.search);
+    if (slug) return '/s/' + slug;
+    if (id) return '/?g=' + id;
+    return g && g.slug ? '/s/' + g.slug : g && g.src ? '/?g=' + g.src : '/';
+  };
   let brandKey = '';
   P.brand = async (sc) => {
     if (UI.demo || !sc || !sc.name || sc.name === 'Sekolah Saya') return;
-    const key = [sc.name, sc.logo ? sc.logo.length : 0, sc.color].join('|');
+    const key = [sc.name, sc.logo ? sc.logo.length : 0, sc.color, P.startPath()].join('|');
     if (key === brandKey) return; brandKey = key;
     const base = location.origin + '/', icons = [];
     try {
@@ -48,7 +58,7 @@
     } catch (e) { /* logo rosak: guna ikon asal */ }
     if (!icons.length) icons.push({ src: base + 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: base + 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: base + 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' });
     const theme = (document.querySelector('meta[name="theme-color"]') || {}).content || '#0b1d4d';
-    const man = { name: sc.name, short_name: shortName(sc.name), description: `Jadual waktu dan relief guru ganti ${sc.name}`, lang: 'ms', id: '/', start_url: base, scope: base, display: 'standalone', orientation: 'any', background_color: '#edf0f5', theme_color: theme, icons };
+    const man = { name: sc.name, short_name: shortName(sc.name), description: `Jadual waktu dan relief guru ganti ${sc.name}`, lang: 'ms', id: '/', start_url: location.origin + P.startPath(), scope: base, display: 'standalone', orientation: 'any', background_color: '#edf0f5', theme_color: theme, icons };
     const url = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' }));
     const link = document.querySelector('link[rel="manifest"]'); if (!link) return;
     const old = link.href; link.href = url; if (old.startsWith('blob:')) URL.revokeObjectURL(old);

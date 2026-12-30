@@ -256,9 +256,16 @@
 
   // ---------- guru ----------
   actions.gateLink = async () => {
-    const id = TT.guruIdFrom((document.getElementById('gLink') || {}).value);
-    if (!id) { G.err = 'Pautan tidak sah. Salin pautan penuh yang dikongsi oleh pentadbir.'; draw(); return; }
-    UI.prefs.guru = { src: id }; UI.savePrefs();
+    if (G.busy) return;
+    const text = (document.getElementById('gLink') || {}).value, slug = TT.guruIdFrom(text) ? '' : TT.slugFromText(text);
+    let id = TT.guruIdFrom(text);
+    if (!id && !(slug && UI.cfg.licenseUrl)) { G.err = 'Pautan tidak sah. Salin pautan penuh yang dikongsi oleh pentadbir.'; draw(); return; }
+    if (!id) { // pautan pendek /s/<nama>: terjemah nama melalui Worker lesen
+      G.err = ''; G.link = text; busy('Mencari sekolah...');
+      try { id = (await TT.fetchSlug(UI.cfg.licenseUrl, slug, (u, i) => fetch(u, i))).gid; } catch (e) { G.busy = ''; G.err = TT.slugOpenError(e).join('. '); draw(); return; }
+    }
+    G.link = '';
+    UI.prefs.guru = slug ? { src: id, slug } : { src: id }; UI.savePrefs();
     UI.useGuruState(); busy('Memuat data guru...');
     const ok = await UI.refreshGuru(true);
     G.busy = ''; if (!ok) G.err = UI.guruErr; draw();
@@ -353,7 +360,7 @@
     const src = UI.guruSrc(), s = S();
     if (!src && !s.teachers.length) {
       return `${back()}<h1>Guru</h1><p class="gsub">Buka pautan guru yang dikongsi oleh pentadbir jadual sekolah anda (contohnya melalui WhatsApp), atau tampal pautan itu di bawah.</p>
-        <label class="fld"><span>Pautan guru</span><input id="gLink" placeholder="https://.../?g=..." autofocus></label>
+        <label class="fld"><span>Pautan guru</span><input id="gLink" value="${esc(G.link || '')}" placeholder="annurtimetable.com/s/nama-sekolah" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" autofocus></label>
         <button class="btn primary big wide" data-act="gateLink"${G.busy ? ' disabled' : ''}>Buka</button>${msg()}`;
     }
     const stale = UI.guruErr ? `<div class="banner warn">${esc(UI.guruErr)}${s.teachers.length ? '' : ''}<div class="row"><button class="btn sm" data-act="gateRetry">${UI.icon('refresh')} Cuba lagi</button></div></div>` : '';

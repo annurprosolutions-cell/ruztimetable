@@ -69,6 +69,15 @@
   "guru": true
  },
  {
+  "id": "guru-tampal-pautan",
+  "topic": "Telefon dan guru",
+  "q": "App di skrin utama minta \"Pautan guru\". Pautan apa yang perlu ditampal?",
+  "a": "Tampal pautan yang dikongsi oleh pentadbir jadual, contohnya annurtimetable.com/s/nama-sekolah. Pautan panjang (?g=...) atau nama sekolah dalam pautan itu sahaja pun boleh. Kemudian pilih nama anda. Untuk elak langkah ini, buka pautan sekolah di Safari atau Chrome dahulu, kemudian Tambah ke Skrin Utama dari halaman itu. Jika ikon lama masih membuka halaman log masuk, padam ikon itu dan tambah semula dari pautan sekolah.",
+  "tags": "pautan tidak sah tampal link masukkan link add to home screen tak boleh buka ikon app guru iphone",
+  "link": "#guru",
+  "guru": true
+ },
+ {
   "id": "log-semula",
   "topic": "Akaun dan data",
   "q": "Kenapa perlu log masuk semula?",

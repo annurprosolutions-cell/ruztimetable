@@ -21,6 +21,11 @@ test('nama pautan: baca nama daripada laluan alamat', () => {
   for (const p of ['/', '/s', '/s/', '/s/ab', '/s/a/b', '/privasi', '/x/s/smkwakanda', '/s/smk_wakanda', '/s/' + 'a'.repeat(31), '', undefined]) assert.strictEqual(TT.slugFromPath(p), '', String(p));
 });
 
+test('nama pautan: baca nama daripada teks yang ditampal guru', () => {
+  for (const x of ['https://annurtimetable.com/s/smk-wakanda', ' annurtimetable.com/s/SMK-Wakanda/ ', '/s/smk-wakanda', 's/smk-wakanda', 'smk-wakanda', 'https://annurtimetable.com/s/smk-wakanda?fbclid=1', 'Jadual SMK: buka pautan ini. https://annurtimetable.com/s/smk-wakanda']) assert.strictEqual(TT.slugFromText(x), 'smk-wakanda', x);
+  for (const x of ['', null, 'https://annurtimetable.com/', 'https://annurtimetable.com', 'guru', 'SK Pantai', 'https://annurtimetable.com/s/ab', 'https://annurtimetable.com/s/admin']) assert.strictEqual(TT.slugFromText(x), '', String(x));
+});
+
 test('nama pautan: panggilan Worker dan mesej ralat untuk pentadbir', async () => {
   const calls = [];
   const fetchFn = (resp) => async (url, init) => { calls.push([url, init]); return { ok: resp.ok, status: resp.status, json: async () => resp.body }; };

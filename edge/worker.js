@@ -18,15 +18,27 @@ async function artikel(request, env, ctx, url) {
   return out;
 }
 
+// Manifest pautan sekolah: ikon yang dipasang dari /s/<nama> membuka semula /s/<nama>, bukan laman utama
+async function manifest(env, url, slug) {
+  const res = await env.ASSETS.fetch(new Request(new URL('/manifest.webmanifest', url)));
+  if (!res.ok) return res;
+  const m = await res.json();
+  const icons = (m.icons || []).map((i) => ({ ...i, src: new URL(i.src, url.origin + '/').pathname }));
+  return new Response(JSON.stringify({ ...m, id: '/', scope: '/', start_url: '/s/' + slug, icons }), { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'no-cache' } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/artikel' || url.pathname.startsWith('/artikel/')) return artikel(request, env, ctx, url);
+    const mf = /^\/s\/([a-zA-Z0-9-]{3,30})\/manifest\.webmanifest$/.exec(url.pathname);
+    if (mf && request.method === 'GET') return manifest(env, url, mf[1].toLowerCase());
     if (request.method !== 'GET' || !/^\/s\/[^/]+\/?$/.test(url.pathname)) return env.ASSETS.fetch(request);
     // "/" bukan "/index.html": yang kedua dialihkan (307) oleh pengendalian .html Cloudflare
     const res = await env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers }));
     if (!res.ok || !(res.headers.get('content-type') || '').includes('text/html')) return res;
-    const out = new HTMLRewriter().on('head', { element(el) { el.prepend('<base href="/">', { html: true }); } }).transform(res);
+    const out = new HTMLRewriter().on('head', { element(el) { el.prepend('<base href="/">', { html: true }); } })
+      .on('link[rel="manifest"]', { element(el) { el.setAttribute('href', url.pathname.replace(/\/$/, '') + '/manifest.webmanifest'); } }).transform(res);
     out.headers.set('cache-control', 'no-cache');
     return out;
   }

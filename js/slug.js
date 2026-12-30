@@ -17,6 +17,12 @@
   };
   // /s/smkwakanda atau /s/smkwakanda/ -> 'smkwakanda'; selain itu ''
   TT.slugFromPath = (pathname) => { const m = /^\/s\/([a-zA-Z0-9-]{3,30})\/?$/.exec(pathname || ''); return m ? m[1].toLowerCase() : ''; };
+  // teks yang ditampal guru: pautan pendek (di mana-mana dalam mesej) atau nama sekolah sahaja -> nama; selain itu ''
+  TT.slugFromText = (text) => {
+    const x = String(text || '').trim();
+    const m = /(?:^|\/)s\/([a-z0-9-]{3,30})(?=[/?#\s.,]|$)/i.exec(x);
+    return TT.slugCheck(m ? m[1] : x).slug || '';
+  };
 
   const call = async (url, path, init, fetchFn) => {
     const res = await fetchFn(url.replace(/\/$/, '') + path, init);
@@ -30,6 +36,11 @@
   // pentadbir berlangganan: tuntut, tukar atau kemas kini ID Sheet
   TT.claimSlug = (url, token, payload, fetchFn) => call(url, '/slug', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, fetchFn);
   TT.releaseSlug = (url, token, fetchFn) => call(url, '/slug', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }, fetchFn);
+
+  // mesej untuk guru bila nama sekolah tidak dapat dibuka
+  TT.slugOpenError = (e) => (e.reason === 'lesen-tamat' ? ['Lesen sekolah telah tamat', 'Minta pentadbir jadual memperbaharui langganan.']
+    : e.status === 404 ? ['Sekolah tidak dijumpai', 'Semak pautan, atau minta pautan baharu daripada pentadbir jadual.']
+      : ['Tidak dapat menghubungi pelayan', 'Semak sambungan internet dan cuba lagi.']);
 
   // mesej untuk pentadbir bagi setiap sebab penolakan
   TT.slugErrorText = (e) => ({

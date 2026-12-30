@@ -571,6 +571,24 @@ async function sheetsFlow(b) {
     await g2.pg.waitForSelector('header.topbar');
     assert.strictEqual(await g2.pg.evaluate(() => UI.readOnly), true);
     assert.deepStrictEqual(g2.errors, []);
+    const start = (x) => x.pg.evaluate(() => UI.pwa.manifest && new URL(UI.pwa.manifest.start_url).pathname + new URL(UI.pwa.manifest.start_url).search);
+    await g2.pg.waitForFunction(() => UI.pwa.manifest);
+    assert.strictEqual(await start(g2), '/s/smk-selari', 'ikon skrin utama guru membuka pautan sekolah');
+    await pg.waitForFunction(() => UI.pwa.manifest);
+    assert.strictEqual(await start({ pg }), '/', 'ikon pentadbir membuka laman utama');
+    // tampal pautan dalam app yang dipasang (storan kosong, alamat "/"): pautan pendek, nama sahaja, nama salah
+    const g5 = await open(b, base, mocks, NOSW);
+    await g5.pg.click('[data-act="gateGo"][data-s="guru"]');
+    const paste = async (v) => { await g5.pg.fill('#gLink', v); await g5.pg.click('[data-act="gateLink"]'); };
+    await paste('bukan pautan'); assert.match(await g5.pg.textContent('.gate .err'), /Pautan tidak sah/);
+    await paste('smk-tiada'); await g5.pg.waitForFunction(() => /Sekolah tidak dijumpai/.test(document.querySelector('.gate').textContent));
+    assert.strictEqual(await g5.pg.inputValue('#gLink'), 'smk-tiada', 'teks kekal untuk dibetulkan');
+    await paste(pretty); await g5.pg.waitForSelector('.gate .pickbtn');
+    await g5.pg.click(`.gate .pickbtn[data-id="${T}"]`); await g5.pg.waitForSelector('header.topbar');
+    await g5.pg.waitForFunction(() => UI.pwa.manifest);
+    assert.strictEqual(await start(g5), '/s/smk-selari');
+    await g5.pg.reload(); await g5.pg.waitForSelector('header.topbar');
+    assert.deepStrictEqual(g5.errors.filter((e) => !/404/.test(e)), []);
     const g3 = await open(b, base + 's/tiada-sekolah', mocks, NOSW);
     await g3.pg.waitForSelector('.gate h1');
     assert.match(await g3.pg.textContent('.gate h1'), /Sekolah tidak dijumpai/);
