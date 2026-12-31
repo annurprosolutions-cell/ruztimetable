@@ -28,6 +28,7 @@ test('soalan sebenar pengguna dijawab oleh entri yang betul', () => {
     ['boleh tak bukakan kunci untuk tapak pembentukan karakter dan aktiviti sekolah sebelum rehat, nak key in semua cikgu masuk kelas 15 min', 'pkm-kunci'],
     ['saya guru kelas tapi tak jumpa jadual kelas saya', 'guru-kelas-jadual'],
     ['nak susun hari di kiri', 'hari-kiri'],
+    ['nak print jadual secara portrait boleh jadikan 1 mukasurat', 'cetak-satu-muka'],
     ['sudah add to home screen tapi bila masukkan link tak boleh buka', 'guru-tampal-pautan'],
     ['cikgu yang mengajar sebelum PPK yang bertanggungjawab masuk PPK, bukan guru kelas', 'pkm-guru-sebelum'],
     ['nak cancel kelas tertentu pada hari tertentu sebab ada ceramah kesihatan di dewan', 'program-kelas-batal'],

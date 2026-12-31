@@ -87,6 +87,15 @@
   "guru": true
  },
  {
+  "id": "cetak-satu-muka",
+  "topic": "Telefon dan guru",
+  "q": "Boleh cetak jadual secara portrait atau landscape dalam satu muka surat?",
+  "a": "Boleh. Tekan Cetak, kemudian pilih Portrait atau Landscape dan saiz kertas (A4, A3 atau Letter). Setiap jadual kelas, guru atau bilik dimuatkan dalam satu muka surat. Petunjuk subjek dan guru disusun dua kolum bagi landscape, dan boleh disembunyikan. Pilihan diingat pada peranti itu. Jika tulisan terlalu kecil, cuba Portrait, tukar kepada \"Hari di kiri\", atau sembunyikan petunjuk. Dalam skrin cetak telefon, pastikan saiz kertas dan susunan sama. Jadual induk yang panjang masih boleh melebihi satu muka surat.",
+  "tags": "cetak print portrait menegak landscape melintang satu muka surat 1 mukasurat saiz kertas a4 a3 letter petunjuk dua kolum lajur",
+  "link": "#cetak",
+  "guru": true
+ },
+ {
   "id": "guru-tampal-pautan",
   "topic": "Telefon dan guru",
   "q": "App di skrin utama minta \"Pautan guru\". Pautan apa yang perlu ditampal?",
@@ -135,7 +144,7 @@
   "id": "pdf",
   "topic": "Jadual",
   "q": "Macam mana nak dapat PDF?",
-  "a": "Tekan butang Cetak, kemudian pilih \"Save as PDF\" dalam dialog cetak pelayar.",
+  "a": "Tekan butang Cetak, pilih susunan dan saiz kertas, tekan Cetak sekali lagi, kemudian pilih \"Save as PDF\" dalam skrin cetak.",
   "tags": "pdf cetak simpan jadual save as pdf muat turun",
   "link": "#cetak",
   "guru": false

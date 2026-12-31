@@ -106,11 +106,30 @@ async function adminAndGuru(b) {
   assert.ok((await st()).placements.find((p) => p.unit === mv.unit).locked);
   await pg.click('button[data-act="tab"][data-k="mclass"]');
   assert.strictEqual(await pg.locator('table.grid.master').count(), 1);
-  await pg.click('button[data-act="printView"]');
+  await pg.click('button[data-act="printView"]'); await pg.click('[data-act="printGo"]');
   await pg.waitForFunction(() => window.__printed && (window.__printed || '').includes('Jadual Induk'));
   await pg.click('nav button[data-p="laporan"]');
-  await pg.click('button[data-act="printAll"][data-kind="class"]');
+  await pg.click('button[data-act="printAll"][data-kind="class"]'); await pg.click('[data-act="printGo"]');
   await pg.waitForFunction(() => ((window.__printed || '').match(/class="sheet"/g) || []).length === 9);
+  // pilihan cetak: PDF sebenar, setiap kelas satu muka surat bagi setiap susunan dan saiz, diingat, petunjuk boleh disembunyikan
+  {
+    const asalPrint = await pg.evaluate(() => { const f = window.print; window.print = () => { window.__siap = true; }; window.__asalPrint = f; return true; }); assert.ok(asalPrint);
+    for (const [o, p, lg, ax] of [['portrait', 'A4', true, 'left'], ['landscape', 'A4', true, 'top'], ['portrait', 'Letter', true, 'top'], ['landscape', 'A3', false, 'left']]) {
+      await pg.evaluate((a) => { window.__siap = false; UI.prefs.dayAxis = a; }, ax);
+      await pg.click('button[data-act="printAll"][data-kind="class"]');
+      await pg.selectOption('#printOpts [name="o"]', o); await pg.selectOption('#printOpts [name="p"]', p); await pg.setChecked('#printOpts [name="legend"]', lg);
+      await pg.click('[data-act="printGo"]'); await pg.waitForFunction(() => window.__siap);
+      await pg.emulateMedia({ media: 'print' });
+      const r = await pg.evaluate(() => { const g = [...document.querySelectorAll('#printArea .pg')], L = [...g[0].querySelectorAll('.legend')].map((x) => x.getBoundingClientRect()); return { n: g.length, cut: g.filter((x) => x.firstElementChild.getBoundingClientRect().bottom > x.getBoundingClientRect().bottom + 1).length, z: Math.min(...g.map((x) => +x.dataset.z)), dua: L.length === 2 ? L[1].left > L[0].right : null }; });
+      const pdf = (await pg.pdf({ preferCSSPageSize: true })).toString('latin1');
+      await pg.emulateMedia({ media: 'screen' });
+      assert.deepStrictEqual([r.n, r.cut, r.dua, (pdf.match(/\/Type \/Page\b/g) || []).length], [9, 0, lg ? o === 'landscape' : null, 9], `${o} ${p}`);
+      assert.ok(r.z >= 0.6, `tulisan terlalu kecil ${o} ${p}: ${r.z}`);
+      await pg.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+      assert.deepStrictEqual(await pg.evaluate(() => [UI.prefs.print.o, UI.prefs.print.p, UI.prefs.print.legend, document.getElementById('printArea').innerHTML]), [o, p, lg, '']);
+    }
+    await pg.evaluate(() => { window.print = window.__asalPrint; delete UI.prefs.print; UI.prefs.dayAxis = 'top'; UI.savePrefs(); UI.render(); });
+  }
   step('kunci, paparan induk, cetak semua kelas (9 helaian)');
 
   await pg.click('nav button[data-p="relief"]');
@@ -187,7 +206,7 @@ async function adminAndGuru(b) {
   assert.strictEqual(await pg.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()), '#0f766e');
   assert.strictEqual((await st()).school.color, '#0f766e');
   await pg.click('nav button[data-p="jadual"]');
-  await pg.click('button[data-act="printView"]');
+  await pg.click('button[data-act="printView"]'); await pg.click('[data-act="printGo"]');
   await pg.waitForFunction(() => /class="shead"><img/.test(window.__printed || ''));
   await pg.click('nav button[data-p="tetapan"]');
   step('branding: logo besar dikecilkan <=45k aksara, fail bukan imej ditolak, warna dan kepala cetakan');
@@ -249,7 +268,7 @@ async function adminAndGuru(b) {
   await pg.evaluate(() => { window.__printed = null; });
   await pg.click('button[data-act="axisToggle"]');
   assert.ok(await pg.locator('table.grid.left').count(), 'hari di kiri');
-  await pg.click('button[data-act="printMine"]'); await pg.waitForFunction(() => window.__printed);
+  await pg.click('button[data-act="printMine"]'); await pg.click('[data-act="printGo"]'); await pg.waitForFunction(() => window.__printed);
   assert.ok((await pg.evaluate(() => window.__printed)).includes('Jadual Waktu Kelas: ' + gk.name));
   await pg.evaluate((id) => { UI.prefs.me = id; UI.render(); window.__printed = null; }, asalMe); // kelas orang lain tidak kekal dipilih
   assert.ok((await pg.textContent('#app')).includes('Jadual saya ·'));
@@ -262,7 +281,7 @@ async function adminAndGuru(b) {
   assert.deepStrictEqual(lebar, [], 'tiada limpahan ke tepi');
   await pg.setViewportSize(vp);
   assert.ok(await pg.locator('table.grid').count());
-  await pg.click('button[data-act="printMine"]');
+  await pg.click('button[data-act="printMine"]'); await pg.click('[data-act="printGo"]');
   await pg.waitForFunction(() => (window.__printed || '').includes('Jadual Waktu Guru'));
   await pg.click('nav button[data-p="reliefku"]');
   assert.ok(await pg.locator('.act-item').count() >= 1);

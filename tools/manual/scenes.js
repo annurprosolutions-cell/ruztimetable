@@ -233,7 +233,7 @@ module.exports = [
       await h.title('Cetak dan muat turun Excel', 'Jadual kelas, guru dan bilik dalam format sedia cetak');
       await h.nav('jadual');
       await h.say('Pilih jadual, kemudian klik Cetak.');
-      await h.printPreview(() => h.click('button[data-act="printView"]', { after: 400 }), 4000, 'cetak-jadual-kelas');
+      await h.printPreview(async () => { await h.click('button[data-act="printView"]', { after: 1200 }); await h.click('[data-act="printGo"]', { after: 400 }); }, 4000, 'cetak-jadual-kelas');
       await h.say('Satu jadual satu halaman, dengan nama sekolah dan senarai guru subjek.');
       await h.say('"Cetak semua": semua kelas atau semua guru sekaligus.');
       await h.hl('button[data-act="printAll"]', 1300);

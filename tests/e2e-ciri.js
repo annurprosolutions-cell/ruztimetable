@@ -185,7 +185,7 @@ const step = (m) => console.log('  ok  ' + m);
     const rb = await TT.xlsxRead(fs.readFileSync(fr));
     assert.strictEqual(rb.sheets.length, s.rooms.length);
     assert.deepStrictEqual(rb.sheets[0].rows[1].slice(0, 2), ['Waktu', 'Isnin']);
-    assert.ok((await printed(() => pg.click('button[data-act="printAll"][data-kind="room"]'))).includes('Jadual Waktu Bilik'));
+    assert.ok((await printed(() => pg.click('button[data-act="printAll"][data-kind="room"]').then(() => pg.click('[data-act="printGo"]')))).includes('Jadual Waktu Bilik'));
     step('hari di kiri/atas, Excel jadual guru (satu tab setiap guru) dan bilik, cetak bilik sahaja');
 
     // ---- relief ----

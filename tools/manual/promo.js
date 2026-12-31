@@ -131,7 +131,7 @@ const CLIPS = (seg0) => [
       } catch (e) { /* abaikan */ }
       await at(27.7);
       await pg.evaluate(() => { window.print = () => {}; });
-      await h.click('button[data-act="printView"]', { after: 300, fast: true });
+      await h.click('button[data-act="printView"]', { after: 300, fast: true }); await h.click('[data-act="printGo"]', { after: 300, fast: true });
       await pg.emulateMedia({ media: 'print' }); await pg.evaluate(() => window.scrollTo(0, 0));
       await at(29.7); await pg.emulateMedia({ media: 'screen' }); await pg.evaluate(() => window.dispatchEvent(new Event('afterprint')));
       await at(30.1); await h.click('button[data-act="xlsxView"]', { after: 200, fast: true });

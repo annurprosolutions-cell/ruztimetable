@@ -605,3 +605,27 @@ table.grid:not(.master) .cell .sub, table.grid:not(.master) .cell .meta, table.g
   .tl.left .tl-h > b, .tl.left .tl-r > b { align-self: stretch; display: flex; align-items: center; }
 }
 @media screen and (max-width: 900px) { table.grid.left { min-width: 760px; } }
+
+/* ---------- cetakan jadual: satu jadual satu muka surat (.pg). Ukuran di sini sama pada skrin dan kertas supaya pengiraan muat tepat ---------- */
+.popts { display: grid; gap: 12px; }
+#printArea.measure { display: block; position: absolute; left: -20000px; top: 0; visibility: hidden; }
+.pg { overflow: hidden; break-after: page; break-inside: avoid; } .pg:last-child { break-after: auto; }
+.pg > .sheet { break-after: auto; page-break-after: auto; transform-origin: 0 0; display: flow-root; }
+.pg table.grid { border-spacing: 5px; min-width: 0; } .pg table.grid th.tcol { width: 76px; padding: 4px 6px; font-size: .8rem; position: static; }
+.pg .cell, .pg table.grid.left .cell { height: 50px; } .pg table.grid.atoms .cell { height: 26px; }
+.pg .cell.filled { padding: 7px 9px; border-left-width: 4px; } .pg .cell .meta { font-size: .76rem; } .pg .cell .rm { display: block; }
+.pg table.grid:not(.master) thead th { font-size: .7rem; letter-spacing: 0; } .pg .cbtn { display: none; }
+.pg .tl { min-width: 0; } .pg .tl.left .tl-l { height: 84px; }
+.pg .tl.top .tl-x, .pg .tl.top .tl-l { height: min(calc(var(--tl-u) * 50px), 700px); }
+.pg .tl.left .tl-h > b, .pg .tl.left .tl-r > b, .pg .tl.top .tl-c.x { position: static; }
+.legends { margin-top: .8rem; } .legends .legend { margin: 0; max-width: none; width: 100%; table-layout: fixed; }
+.legends .legend th, .legends .legend td { padding: .38rem .6rem; overflow-wrap: anywhere; }
+.legends .legend th:nth-child(1) { width: 32%; } .legends .legend th:nth-child(3) { width: 62px; }
+.legends .legend + .legend thead { visibility: collapse; }
+.pg.land .legends { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; }
+.pg.land .legends .legend + .legend thead { visibility: visible; }
+.pg:not(.land) .tl.left .tl-l { height: 112px; } .pg:not(.land) table.grid.left .cell { height: 62px; }
+.pg:not(.land) .tl.top .tl-x, .pg:not(.land) .tl.top .tl-l { height: min(calc(var(--tl-u) * 66px), 860px); }
+.pg.land table.grid:not(.left) .cell { height: 38px; } .pg.land table.grid:not(.left) .cell.filled { padding: 2px 8px; line-height: 1.3; }
+.pg.land table.grid:not(.left) { border-spacing: 4px; } .pg.land table.grid:not(.left) tr.brk td span { padding: 2px; }
+.pg:not(.land) .tl.top .tl-i.short { padding: 1px 4px; } .pg:not(.land) .tl.top .tl-i.short b, .pg:not(.land) .tl.top .tl-i.short span, .pg:not(.land) .tl.top .tl-i.short small { font-size: .56rem; margin-right: 3px; }

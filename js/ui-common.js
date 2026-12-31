@@ -239,12 +239,57 @@
   };
 
   // ---------- cetak, muat turun, salin ----------
-  UI.print = (html) => {
-    $('printArea').innerHTML = html;
+  // opt (cetakan jadual): { o: 'portrait' | 'landscape', p: 'A4' | 'A3' | 'Letter', fit: setiap jadual muat satu muka surat }
+  const PAPER = { A4: [210, 297], A3: [297, 420], Letter: [215.9, 279.4] };
+  UI.print = (html, opt) => {
+    const area = $('printArea');
+    area.innerHTML = html;
+    let css = null;
+    if (opt) {
+      css = document.createElement('style');
+      css.textContent = `@media print { @page { size: ${opt.p} ${opt.o}; margin: 10mm; } }`;
+      document.head.appendChild(css);
+      if (opt.fit) fitSheets(area, opt);
+    }
     document.body.classList.add('printing');
-    const done = () => { document.body.classList.remove('printing'); $('printArea').innerHTML = ''; window.removeEventListener('afterprint', done); };
+    const done = () => { if (css) css.remove(); document.body.classList.remove('printing'); $('printArea').innerHTML = ''; window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
     setTimeout(() => window.print(), 50);
+  };
+  // setiap jadual dikecilkan (atau dibesarkan untuk A3) dalam kotak bersaiz satu muka surat
+  function fitSheets(area, { o, p }) {
+    const mm = 96 / 25.4, land = o === 'landscape', [a, b] = PAPER[p];
+    const W = ((land ? b : a) - 20) * mm;
+    // A4 menegak dihadkan pada tinggi Letter supaya kekal satu muka surat jika pencetak guna kertas Letter
+    const H = ((land ? a : p === 'A4' ? Math.min(b, PAPER.Letter[1]) : b) - 22) * mm;
+    area.classList.add('measure');
+    area.querySelectorAll('.sheet').forEach((el) => {
+      const pg = document.createElement('div'); pg.className = land ? 'pg land' : 'pg'; pg.style.cssText = `width:${W}px;height:${H}px`;
+      el.replaceWith(pg); pg.appendChild(el);
+      const fits = (z) => { el.style.width = `${W / z}px`; return el.offsetHeight * z <= H; };
+      let lo = 0.3, hi = p === 'A3' ? 1.41 : 1;
+      if (fits(hi)) lo = hi; else for (let i = 0; i < 8; i++) { const z = (lo + hi) / 2; if (fits(z)) lo = z; else hi = z; }
+      fits(lo); el.style.transform = `scale(${lo})`; pg.dataset.z = lo.toFixed(2);
+    });
+    area.classList.remove('measure');
+  }
+  // pilihan sebelum mencetak jadual; diingat pada peranti ini. make(petunjuk) memulangkan HTML
+  UI.printOpts = () => Object.assign({ o: 'landscape', p: 'A4', legend: true }, UI.prefs.print);
+  UI.printAsk = (make, { legend, fit = true } = {}) => {
+    const v = UI.printOpts(), sel = (n, label, list) => `<label class="fld"><span>${label}</span><select name="${n}">${list.map(([k, t]) => `<option value="${k}"${v[n] === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    UI._print = { make, fit, legend };
+    UI.modalOpen('Cetak jadual', `<div id="printOpts" class="popts">${sel('o', 'Susunan', [['portrait', 'Portrait (menegak)'], ['landscape', 'Landscape (melintang)']])}
+      ${sel('p', 'Saiz kertas', [['A4', 'A4'], ['A3', 'A3 (besar, untuk ditampal)'], ['Letter', 'Letter']])}
+      ${legend ? `<label class="chk"><input type="checkbox" name="legend"${v.legend ? ' checked' : ''}> Sertakan petunjuk subjek dan guru</label>` : ''}</div>
+      <p class="hint">${fit ? 'Setiap jadual dimuatkan dalam satu muka surat.' : 'Jadual induk yang panjang boleh melebihi satu muka surat.'} Untuk simpan sebagai fail, pilih "Save as PDF" dalam skrin cetak. Pastikan susunan dan saiz kertas di situ sama dengan pilihan ini.</p>`,
+    `<button class="btn" data-act="modalClose">Batal</button><button class="btn primary" data-act="printGo">${UI.icon('printer')} Cetak</button>`);
+  };
+  UI.actions.printGo = () => {
+    const j = UI._print, box = $('printOpts'); if (!j || !box) return;
+    const v = UI.printOpts(), get = (n) => box.querySelector(`[name="${n}"]`);
+    v.o = get('o').value; v.p = get('p').value; if (j.legend) v.legend = get('legend').checked;
+    UI.prefs.print = v; UI.savePrefs(); UI.modalClose(); UI._print = null;
+    UI.print(j.make(v.legend), { o: v.o, p: v.p, fit: j.fit });
   };
   UI.download = (name, text, type) => {
     const blob = new Blob([text], { type: type || 'text/plain' });

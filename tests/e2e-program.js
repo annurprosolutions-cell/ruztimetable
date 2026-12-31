@@ -62,7 +62,7 @@ const step = (m) => console.log('  ok  ' + m);
     assert.ok(r.n > 20 && r.ok === r.n, JSON.stringify(r)); assert.strictEqual(r.err, 0);
     await shot('02-jadual');
     // cetakan kelas: PKM satu baris sahaja dalam legenda
-    await pg.evaluate(() => { window.__printed = null; }); await pg.click('button[data-act="printView"]');
+    await pg.evaluate(() => { window.__printed = null; }); await pg.click('button[data-act="printView"]'); await pg.click('[data-act="printGo"]');
     await pg.waitForFunction(() => window.__printed);
     assert.strictEqual(await pg.evaluate(() => { const d = document.createElement('div'); d.innerHTML = window.__printed; return [...d.querySelectorAll('.legend tbody tr')].filter((x) => x.cells[0].textContent === 'PKM').length; }), 1);
     // keluarkan pelajaran sebelum PKM: guru bertugas terus berubah

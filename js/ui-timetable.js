@@ -386,25 +386,29 @@
   });
 
   // senarai subjek, guru dan waktu seminggu bagi satu kelas (cetakan kelas dan paparan guru kelas)
-  const classRows = (s, m, id) => TT.foldActs(s.lessons.filter((l) => l.classIds.includes(id)), true).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
+  const classRowList = (s, m, id) => TT.foldActs(s.lessons.filter((l) => l.classIds.includes(id)), true).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; });
+  const classRows = (s, m, id) => classRowList(s, m, id).join('');
 
   // ---------------- cetak ----------------
-  function sheet(kind, id) {
+  function sheet(kind, id, showLegend = true) {
     const s = S(), m = TT.maps(s);
     const e = entities(kind).find((x) => x.id === id); if (!e) return '';
     let legend = '';
     if (kind === 'class') {
-      const rows = classRows(s, m, id);
+      // dua bahagian: sebelah-menyebelah bila melintang, bersambung bila menegak (CSS .legends)
+      const rows = classRowList(s, m, id), half = Math.ceil(rows.length / 2);
+      const part = (r) => (r.length ? `<table class="tbl legend"><thead><tr><th>Subjek</th><th>Guru</th><th>W/mgg</th></tr></thead><tbody>${r.join('')}</tbody></table>` : '');
       const homeroom = (m.teacher.get(e.homeroomId) || {}).name;
-      legend = `<table class="tbl legend"><thead><tr><th>Subjek</th><th>Guru</th><th>W/mgg</th></tr></thead><tbody>${rows}</tbody></table>${homeroom ? `<p>Guru kelas: ${esc(homeroom)}</p>` : ''}`;
+      legend = `${showLegend ? `<div class="legends">${part(rows.slice(0, half))}${part(rows.slice(half))}</div>` : ''}${homeroom ? `<p>Guru kelas: ${esc(homeroom)}</p>` : ''}`;
     }
     return `<section class="sheet">${UI.sheetHead()}<h3>Jadual Waktu ${NAME[kind]}: ${esc(e.name)}</h3>${UI.gridHtml(kind, id, false)}${legend}</section>`;
   }
   const masterSheet = (k) => `<section class="sheet">${UI.sheetHead()}<h3>Jadual Induk ${k === 'mclass' ? 'Kelas' : 'Guru'}</h3>${UI.masterHtml(k)}</section>`;
-  actions.printView = () => { const v = UI.view; UI.print(isMaster(v.type) ? masterSheet(v.type) : sheet(v.type, v.id)); };
+  const askPrint = (k, ids) => (isMaster(k) ? UI.printAsk(() => masterSheet(k), { fit: false }) : UI.printAsk((lg) => ids.map((id) => sheet(k, id, lg)).join(''), { legend: k === 'class' }));
+  actions.printView = () => { const v = UI.view; askPrint(v.type, [v.id]); };
   actions.printAll = (el) => {
     const k = el.dataset.kind;
-    UI.print(isMaster(k) ? masterSheet(k) : entities(k).map((e) => sheet(k, e.id)).join(''));
+    askPrint(k, isMaster(k) ? [] : entities(k).map((e) => e.id));
   };
 
   // ---------------- Jadual saya (guru) ----------------
@@ -412,7 +416,7 @@
   const myClasses = (t) => S().classes.filter((c) => c.homeroomId === t.id);
   const myClass = (t) => myClasses(t).find((c) => c.id === UI.myView) || null;
   actions.myView = (el) => { UI.myView = el.dataset.v; UI.render(); };
-  actions.printMine = () => { const t = UI.meTeacher(); if (!t) return; const c = myClass(t); UI.print(c ? sheet('class', c.id) : sheet('teacher', t.id)); };
+  actions.printMine = () => { const t = UI.meTeacher(); if (!t) return; const c = myClass(t); askPrint(c ? 'class' : 'teacher', [c ? c.id : t.id]); };
   pages.jadualku = () => {
     const s = S(), t = UI.meTeacher();
     if (!t) return UI.pickMe();
