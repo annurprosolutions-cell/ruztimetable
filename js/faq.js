@@ -69,6 +69,24 @@
   "guru": true
  },
  {
+  "id": "guru-kelas-jadual",
+  "topic": "Telefon dan guru",
+  "q": "Saya guru kelas. Di mana jadual kelas saya?",
+  "a": "Buka Jadual saya, kemudian tekan \"Kelas (nama kelas)\" di atas jadual. Anda boleh lihat dan cetak jadual kelas itu, dengan senarai subjek dan gurunya. Pilihan ini hanya muncul jika pentadbir menetapkan anda sebagai guru kelas di Data > Kelas > Edit, kemudian menyimpan ke Google Sheets.",
+  "tags": "guru kelas jadual kelas tidak jumpa view kelas saya homeroom cetak jadual kelas",
+  "link": "#guru",
+  "guru": true
+ },
+ {
+  "id": "hari-kiri",
+  "topic": "Telefon dan guru",
+  "q": "Boleh tukar susunan jadual supaya hari di kiri dan masa di atas?",
+  "a": "Boleh. Tekan \"Hari di kiri\" di atas jadual; tekan \"Hari di atas\" untuk kembali. Pilihan diingat pada peranti itu dan turut digunakan bila anda mencetak. Pada telefon, skrol jadual ke tepi untuk melihat waktu seterusnya. Pentadbir ada butang yang sama di halaman Jadual.",
+  "tags": "hari di kiri hari di atas susunan jadual tukar paksi baris lajur mendatar",
+  "link": "#guru",
+  "guru": true
+ },
+ {
   "id": "guru-tampal-pautan",
   "topic": "Telefon dan guru",
   "q": "App di skrin utama minta \"Pautan guru\". Pautan apa yang perlu ditampal?",

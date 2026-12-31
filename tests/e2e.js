@@ -238,6 +238,29 @@ async function adminAndGuru(b) {
   await pg.click('.alert button[data-act="mySlip"]');
   await pg.waitForFunction((n) => (window.__printed || '').includes('SLIP GURU GANTI') && (window.__printed || '').includes(n), tname);
   await pg.click('nav button[data-p="jadualku"]');
+  // guru kelas: jadual kelas sendiri; guru biasa: tiada pilihan
+  const asalMe = await pg.evaluate(() => UI.prefs.me);
+  const gk = await pg.evaluate(() => { const s = UI.state, c = s.classes.find((x) => x.homeroomId), n = s.teachers.find((t) => !s.classes.some((x) => x.homeroomId === t.id)); UI.prefs.me = n.id; UI.render(); return { t: c.homeroomId, id: c.id, name: c.name }; });
+  assert.strictEqual(await pg.locator('[data-act="myView"]').count(), 0, 'bukan guru kelas: tiada pilihan kelas');
+  await pg.evaluate((id) => { UI.prefs.me = id; UI.render(); }, gk.t);
+  await pg.click(`[data-act="myView"][data-v="${gk.id}"]`);
+  assert.ok((await pg.textContent('#app')).includes('Jadual kelas · ' + gk.name));
+  assert.strictEqual(await pg.locator('.tablewrap [draggable="true"], .tablewrap [data-act="lock"]').count(), 0, 'baca sahaja');
+  await pg.evaluate(() => { window.__printed = null; });
+  await pg.click('button[data-act="axisToggle"]');
+  assert.ok(await pg.locator('table.grid.left').count(), 'hari di kiri');
+  await pg.click('button[data-act="printMine"]'); await pg.waitForFunction(() => window.__printed);
+  assert.ok((await pg.evaluate(() => window.__printed)).includes('Jadual Waktu Kelas: ' + gk.name));
+  await pg.evaluate((id) => { UI.prefs.me = id; UI.render(); window.__printed = null; }, asalMe); // kelas orang lain tidak kekal dipilih
+  assert.ok((await pg.textContent('#app')).includes('Jadual saya ·'));
+  await pg.click('button[data-act="axisToggle"]');
+  // bar atas muat pada telefon bagi semua status simpanan, termasuk pentadbir dalam pratonton guru
+  const vp = pg.viewportSize(); await pg.setViewportSize({ width: 360, height: 740 });
+  const lebar = await pg.evaluate(() => { const sy = UI.sync, k = ['configured', 'linked'], old = k.map((x) => sy[x]), adm = UI.isAdmin, st = sy.status, out = []; k.forEach((x) => { sy[x] = () => true; }); UI.isAdmin = () => true;
+    for (const x of ['login', 'pending', 'saving', 'saved', 'error', 'conflict', 'unlicensed']) { sy.status = x; UI.render(); if (!document.getElementById('syncPill')) out.push('tiada pil ' + x); if (document.documentElement.scrollWidth > 360) out.push(x + ' ' + document.documentElement.scrollWidth); }
+    k.forEach((x, i) => { sy[x] = old[i]; }); UI.isAdmin = adm; sy.status = st; UI.render(); return out; });
+  assert.deepStrictEqual(lebar, [], 'tiada limpahan ke tepi');
+  await pg.setViewportSize(vp);
   assert.ok(await pg.locator('table.grid').count());
   await pg.click('button[data-act="printMine"]');
   await pg.waitForFunction(() => (window.__printed || '').includes('Jadual Waktu Guru'));

@@ -384,13 +384,16 @@
     }
   });
 
+  // senarai subjek, guru dan waktu seminggu bagi satu kelas (cetakan kelas dan paparan guru kelas)
+  const classRows = (s, m, id) => TT.foldActs(s.lessons.filter((l) => l.classIds.includes(id)), true).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
+
   // ---------------- cetak ----------------
   function sheet(kind, id) {
     const s = S(), m = TT.maps(s);
     const e = entities(kind).find((x) => x.id === id); if (!e) return '';
     let legend = '';
     if (kind === 'class') {
-      const rows = TT.foldActs(s.lessons.filter((l) => l.classIds.includes(id)), true).map((l) => { const gs = TT.groupsOf(l); return `<tr><td>${esc(TT.lessonView(s, l, m).subName)}</td><td>${(gs ? gs.map((g) => `${esc((m.subject.get(g.subjectId) || {}).short)}: ${g.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' + ')}`) : [l.teacherIds.map((t) => esc((m.teacher.get(t) || {}).name)).join(' / ')]).join('<br>')}</td><td>${l.perWeek}</td></tr>`; }).join('');
+      const rows = classRows(s, m, id);
       const homeroom = (m.teacher.get(e.homeroomId) || {}).name;
       legend = `<table class="tbl legend"><thead><tr><th>Subjek</th><th>Guru</th><th>W/mgg</th></tr></thead><tbody>${rows}</tbody></table>${homeroom ? `<p>Guru kelas: ${esc(homeroom)}</p>` : ''}`;
     }
@@ -402,19 +405,33 @@
     const k = el.dataset.kind;
     UI.print(isMaster(k) ? masterSheet(k) : entities(k).map((e) => sheet(k, e.id)).join(''));
   };
-  actions.printMine = () => { const t = UI.meTeacher(); if (t) UI.print(sheet('teacher', t.id)); };
 
   // ---------------- Jadual saya (guru) ----------------
+  // guru kelas boleh beralih antara jadual sendiri dan jadual kelasnya
+  const myClasses = (t) => S().classes.filter((c) => c.homeroomId === t.id);
+  const myClass = (t) => myClasses(t).find((c) => c.id === UI.myView) || null;
+  actions.myView = (el) => { UI.myView = el.dataset.v; UI.render(); };
+  actions.printMine = () => { const t = UI.meTeacher(); if (!t) return; const c = myClass(t); UI.print(c ? sheet('class', c.id) : sheet('teacher', t.id)); };
   pages.jadualku = () => {
     const s = S(), t = UI.meTeacher();
     if (!t) return UI.pickMe();
-    const m = TT.maps(s), load = TT.teacherLoad(s).get(t.id) || 0;
+    const m = TT.maps(s), homes = myClasses(t), c = myClass(t);
+    const seg = homes.length ? `<div class="seg sub mini"><button class="${c ? '' : 'on'}" data-act="myView" data-v="">Jadual saya</button>${homes.map((x) => `<button class="${c === x ? 'on' : ''}" data-act="myView" data-v="${esc(x.id)}">Kelas ${esc(x.name)}</button>`).join('')}</div>` : '';
+    const bar = `<section class="card toolbar-card"><div class="toolbar">${seg}<span class="grow"></span>
+      ${s.placements.length ? `<button class="btn" data-act="axisToggle" title="Tukar kedudukan hari">${UI.dayAxis() === 'left' ? 'Hari di atas' : 'Hari di kiri'}</button>` : ''}
+      <button class="btn" data-act="printMine">${UI.icon('printer')} ${c ? 'Cetak jadual kelas' : 'Cetak jadual saya'}</button></div></section>`;
+    const grid = `<section class="card">${s.placements.length ? `<div class="tablewrap">${UI.gridHtml(c ? 'class' : 'teacher', c ? c.id : t.id, false)}</div>` : '<p class="empty">Jadual belum dijana oleh pentadbir.</p>'}</section>`;
+    const table = (title, cols, rows) => `<section class="card"><div class="ch"><h2>${title}</h2></div><div class="tablewrap"><table class="tbl"><thead><tr>${cols.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${cols.length}" class="empty">Tiada pelajaran.</td></tr>`}</tbody></table></div></section>`;
+    if (c) {
+      const list = TT.foldActs(s.lessons.filter((l) => l.classIds.includes(c.id)), true).filter((l) => !TT.isAct(l));
+      const head = UI.pageHead({ crumbs: [['Jadual saya']], title: `Jadual kelas · ${c.name}`, sub: `${weekText(s)} · Guru kelas: ${t.name}`, metric: list.reduce((n, l) => n + l.perWeek, 0), metricLabel: 'waktu seminggu', tone: 'blue' });
+      return head + bar + grid + table('Subjek dan guru', ['Subjek', 'Guru', 'Waktu/mgg'], classRows(s, m, c.id));
+    }
+    const load = TT.teacherLoad(s).get(t.id) || 0;
     const mine = TT.foldActs(s.lessons.filter((l) => l.teacherIds.includes(t.id)));
     const head = UI.pageHead({ crumbs: [['Jadual saya']], title: `Jadual saya · ${t.name}`, sub: `${weekText(s)} · ${mine.length} pelajaran · ${new Set(mine.flatMap((l) => l.classIds)).size} kelas`, metric: load, metricLabel: 'waktu seminggu', tone: 'blue' });
     const rows = mine.map((l) => { const lv = TT.lessonView(s, l, m, 'teacher', t.id); return `<tr><td><span class="sw" style="background:${esc((lv.sub || {}).color || '#999')}"></span>${esc(lv.subName || '?')}</td><td>${esc(TT.classNames(s, l.classIds))}</td><td>${l.perWeek}</td><td>${esc((m.room.get(l.roomId) || {}).name || '')}</td></tr>`; }).join('');
-    return head + `<section class="card toolbar-card"><div class="toolbar"><span class="grow"></span><button class="btn" data-act="printMine">${UI.icon('printer')} Cetak jadual saya</button></div></section>
-      <section class="card">${s.placements.length ? `<div class="tablewrap">${UI.gridHtml('teacher', t.id, false)}</div>` : '<p class="empty">Jadual belum dijana oleh pentadbir.</p>'}</section>
-      <section class="card"><div class="ch"><h2>Pelajaran saya</h2></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Subjek</th><th>Kelas</th><th>Waktu/mgg</th><th>Bilik</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="empty">Tiada pelajaran.</td></tr>'}</tbody></table></div></section>`;
+    return head + bar + grid + table('Pelajaran saya', ['Subjek', 'Kelas', 'Waktu/mgg', 'Bilik'], rows);
   };
 
   // ---------------- LAPORAN ----------------

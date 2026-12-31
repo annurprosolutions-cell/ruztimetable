@@ -364,6 +364,12 @@ module.exports = [
       await h.click('nav button[data-p="jadualku"], button[data-p="jadualku"]', { after: 1200 });
       await h.shot('guru-3-jadual-saya');
       await h.say('Jadual saya: jadual mingguan sendiri.');
+      await h.click('.toolbar .seg [data-act="myView"] >> nth=1', { after: 1200 });
+      await h.shot('guru-5-kelas-saya');
+      await h.say('Guru kelas: tekan nama kelas untuk lihat dan cetak jadual kelas sendiri.');
+      await h.click('.toolbar [data-act="axisToggle"]', { after: 1200 });
+      await h.say('"Hari di kiri" menukar susunan jadual. Pilihan diingat pada telefon.');
+      await h.click('.toolbar [data-act="axisToggle"]', { after: 600 });
       await h.scroll(400, 1200); await h.scroll(0, 600);
       await h.click('nav button[data-p="reliefku"], button[data-p="reliefku"]', { after: 1200 });
       await h.shot('guru-4-relief-saya');

@@ -592,3 +592,15 @@ table.grid:not(.master) .cell .sub, table.grid:not(.master) .cell .meta, table.g
 }
 .gate .btn.wide[data-act="gateSwitch"] { justify-content: center; margin-top: 8px; }
 .gate .banner { margin-bottom: 14px; }
+
+/* ---------- telefon: bar atas muat pada skrin, hari / masa kekal nampak bila jadual diskrol ke tepi ---------- */
+@media screen and (max-width: 640px) {
+  .tb-right { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+  table.grid:not(.master) thead th { letter-spacing: .02em; font-size: .68rem; }
+  .sync:not(.warn):not(.bad) { padding: 9px; } .sync:not(.warn):not(.bad) span { display: none; }
+}
+@media screen {
+  .tablewrap table.grid th.tcol, .tl.left .tl-h > b, .tl.left .tl-r > b, .tl.top .tl-c.x { position: sticky; left: 0; z-index: 2; background: var(--card); }
+  .tl.left .tl-h > b, .tl.left .tl-r > b { align-self: stretch; display: flex; align-items: center; }
+}
+@media screen and (max-width: 900px) { table.grid.left { min-width: 760px; } }
