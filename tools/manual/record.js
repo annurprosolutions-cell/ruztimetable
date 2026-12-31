@@ -241,10 +241,13 @@ function helpers(pg, mode, name, log) {
       await fn();
       await pg.waitForTimeout(500);
       await pg.emulateMedia({ media: 'print' });
-      await pg.evaluate(() => window.scrollTo(0, 0));
+      // muka surat diletak di tengah dan dikecilkan supaya nampak penuh dalam rakaman
+      const css = await pg.addStyleTag({ content: '#printArea:has(.pg){position:fixed;inset:0;background:#cfd6e1;display:grid!important;place-items:center;align-content:center} #printArea .pg{background:#fff;padding:20px;box-sizing:content-box;break-after:auto}' });
+      await pg.evaluate(() => { window.scrollTo(0, 0); const g = document.querySelector('#printArea .pg'); if (g) g.style.zoom = Math.min(1, (innerHeight - 24) / (g.offsetHeight || 1)); });
       if (file) await h.shot(file);
       await W(ms || 4500);
       await pg.emulateMedia({ media: 'screen' });
+      await css.evaluate((el) => el.remove());
       await pg.evaluate(() => window.dispatchEvent(new Event('afterprint')));
       await W(600);
     },

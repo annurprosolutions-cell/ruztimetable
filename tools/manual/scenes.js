@@ -233,10 +233,22 @@ module.exports = [
       await h.title('Cetak dan muat turun Excel', 'Jadual kelas, guru dan bilik dalam format sedia cetak');
       await h.nav('jadual');
       await h.say('Pilih jadual, kemudian klik Cetak.');
-      await h.printPreview(async () => { await h.click('button[data-act="printView"]', { after: 1200 }); await h.click('[data-act="printGo"]', { after: 400 }); }, 4000, 'cetak-jadual-kelas');
-      await h.say('Satu jadual satu halaman, dengan nama sekolah dan senarai guru subjek.');
-      await h.say('"Cetak semua": semua kelas atau semua guru sekaligus.');
+      await h.printPreview(async () => {
+        await h.click('button[data-act="printView"]', { after: 900 });
+        await h.say('Pilih susunan dan saiz kertas. Landscape: petunjuk disusun dua kolum.');
+        await h.click('[data-act="printGo"]', { after: 400 });
+      }, 4000, 'cetak-jadual-kelas');
+      await h.printPreview(async () => {
+        await h.click('button[data-act="printView"]', { after: 700 });
+        await h.select('#printOpts [name="o"]', 'portrait');
+        await h.say('Portrait: petunjuk di bawah jadual. Pilihan diingat pada peranti ini.');
+        await h.click('[data-act="printGo"]', { after: 400 });
+      }, 4000);
+      await h.say('Setiap jadual muat satu muka surat. Pilih "Save as PDF" dalam skrin cetak untuk simpan fail.');
+      await h.nav('laporan');
+      await h.say('Di Laporan, "Cetak semua": semua kelas atau semua guru sekaligus.');
       await h.hl('button[data-act="printAll"]', 1300);
+      await h.nav('jadual');
       await h.say('Excel: jadual paparan ini, atau semua jadual dalam satu fail (satu tab setiap satu).');
       await h.hl('button[data-act="xlsxAll"], button[data-act="xlsxView"]', 1300);
       await h.click('button[data-act="xlsxView"]', { after: 1200 });
