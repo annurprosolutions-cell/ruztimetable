@@ -451,7 +451,7 @@ table.grid.master th.tcol { position: sticky; left: 0; z-index: 2; background: #
   .tb-right { margin-left: auto; }
 }
 @media (max-width: 900px) {
-  .dash, .tt-layout { grid-template-columns: 1fr; }
+  .dash, .tt-layout { grid-template-columns: minmax(0, 1fr); }
   .dash { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
   .dash > .col-r { order: -1; }
   .tt-side { position: static; max-height: none; }
@@ -596,6 +596,7 @@ table.grid:not(.master) .cell .sub, table.grid:not(.master) .cell .meta, table.g
 /* ---------- telefon: bar atas muat pada skrin, hari / masa kekal nampak bila jadual diskrol ke tepi ---------- */
 @media screen and (max-width: 640px) {
   .tb-right { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+  .entnav { flex: 1 1 100%; min-width: 0; } .entnav select { flex: 1; min-width: 0; }
   table.grid:not(.master) thead th { letter-spacing: .02em; font-size: .68rem; }
   .sync:not(.warn):not(.bad) { padding: 9px; } .sync:not(.warn):not(.bad) span { display: none; }
 }

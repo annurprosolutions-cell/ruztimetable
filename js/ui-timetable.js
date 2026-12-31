@@ -106,15 +106,16 @@
   function timelineHtml(g, kind, id, bad, axis) {
     const { s, m, tm, days, used } = g, left = axis === 'left', M = TT.toMin;
     const ends = days.map((_, d) => Math.max(0, ...used.map((k) => { const n = tm.sets[k].limit[d]; return n > 0 ? M(tm.sets[k].daySlots[d][n - 1].end) : 0; })));
-    let t0 = Math.min(...used.flatMap((k) => tm.sets[k].daySlots.map((x) => (x[0] ? M(x[0].start) : 1440)))), t1 = Math.max(...ends);
-    t0 = Math.floor(t0 / 30) * 30; t1 = Math.max(t0 + 30, Math.ceil(t1 / 30) * 30);
+    const t0 = Math.min(...used.flatMap((k) => tm.sets[k].daySlots.map((x) => (x[0] ? M(x[0].start) : 1440))));
+    let t1 = Math.max(...ends);
+    t1 = Math.max(t0 + 30, t1); // ikut loceng sekolah: mula pada waktu pertama dan tamat pada waktu akhir, tanpa pembundaran
     const len = t1 - t0, pc = (v) => (((v - t0) / len) * 100).toFixed(3) + '%', wd = (v) => ((v / len) * 100).toFixed(3) + '%';
     const box = (a, b) => (left ? `left:${pc(a)};width:${wd(b - a)}` : `top:${pc(a)};height:${wd(b - a)}`);
     const hhmm = (v) => `${String((v / 60) | 0).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
-    const ticks = []; for (let v = t0; v <= t1; v += 30) ticks.push(v);
+    const ticks = []; for (let v = t0; v <= t1 - 15; v += 30) ticks.push(v); ticks.push(t1);
     const t = kind === 'teacher' && m.teacher.get(id), un = t ? TT.teacherUnavail(s, t) : {};
     const lane = (d) => {
-      let h = ticks.slice(1, -1).map((v) => `<i class="tl-g${v % 60 ? ' half' : ''}" style="${left ? 'left' : 'top'}:${pc(v)}"></i>`).join('');
+      let h = ticks.slice(1, -1).map((v) => `<i class="tl-g${(v - t0) % 60 ? ' half' : ''}" style="${left ? 'left' : 'top'}:${pc(v)}"></i>`).join('');
       if (ends[d] < t1) h += `<div class="tl-off" style="${box(Math.max(t0, ends[d]), t1)}"></div>`;
       // sekatan: waktu set utama hari itu, yang bersebelahan dengan nama sama digabung
       const bl = [];

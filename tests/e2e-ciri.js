@@ -112,6 +112,20 @@ const step = (m) => console.log('  ok  ' + m);
     });
     assert.deepStrictEqual([views.bad, views.over], [[], []]);
     assert.ok(views.one > 0 && views.mix > 0, JSON.stringify(views));
+    // garis masa ikut loceng: sekolah mula 07:40 tidak dibundarkan ke 07:30; halaman muat pada telefon walaupun nama guru panjang
+    const vp = pg.viewportSize(); await pg.setViewportSize({ width: 360, height: 740 });
+    const loceng = await pg.evaluate(() => {
+      const asal = UI.state, s = UI.state = JSON.parse(JSON.stringify(asal)), add = (x) => ((v) => `${String((v / 60) | 0).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`)(TT.toMin(x) + 10);
+      [s.periods, ...s.timeSets.map((x) => x.periods)].forEach((ps) => ps.forEach((p) => { p.start = add(p.start); p.end = add(p.end); }));
+      const tm = TT.timeModel(s), t = s.teachers.find((x) => TT.setsUsed(s, tm, 'teacher', x.id).length > 1);
+      t.name = 'NAMA GURU YANG SANGAT PANJANG BINTI NAMA BAPA YANG JUGA PANJANG'; UI.view = { type: 'teacher', id: t.id };
+      const out = {};
+      for (const ax of ['top', 'left']) { UI.prefs.dayAxis = ax; UI.render(); const x = [...document.querySelectorAll('.tl-x span')].map((e) => e.textContent); out[ax] = [x[0], x[1], document.documentElement.scrollWidth]; out.akhir = x[x.length - 1]; }
+      out.tamat = tm.sets.flatMap((k) => k.daySlots.map((d, i) => (k.limit[i] ? d[k.limit[i] - 1].end : ''))).sort().pop();
+      UI.state = asal; UI.prefs.dayAxis = 'top'; UI.view = { type: 'teacher', id: asal.teachers[0].id }; UI.render(); return out;
+    });
+    await pg.setViewportSize(vp);
+    assert.deepStrictEqual([loceng.top, loceng.left, loceng.akhir], [['07:40', '08:10', 360], ['07:40', '08:10', 360], loceng.tamat]);
     await tab('mclass');
     assert.strictEqual(await pg.locator('h3.seth').count(), 2, 'induk kelas dipecah ikut set');
     step(`set Tahap 1 (rehat awal) + Tahap 2, kelas ikut tahun, jana: 0 konflik, 0 guru bertindih masa (${res.A} potongan masa)`);
